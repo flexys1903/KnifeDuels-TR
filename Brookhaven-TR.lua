@@ -255,7 +255,7 @@ local VisualsTab = CreateTab("Visuals")
 local AboutTab = CreateTab("Hakkımda")
 
 local SelectedTarget = nil
-local SavedOwnDescription = nil
+local SavedOwnAppearance = nil
 local HasCopiedAvatar = false
 
 local function GetHRP(player)
@@ -268,29 +268,102 @@ local function GetHumanoid(player)
 	return char and char:FindFirstChildOfClass("Humanoid")
 end
 
-local function CaptureOwnDescription()
-	local ok, desc = pcall(function()
-		return Players:GetHumanoidDescriptionFromUserIdAsync(LocalPlayer.UserId)
-	end)
-	if ok and desc then
-		SavedOwnDescription = desc
-		return
+local function CaptureCharacterSnapshot(char)
+	if not char then return nil end
+
+	local snapshot = {
+		Accessories = {},
+		ShirtTemplate = nil,
+		PantsTemplate = nil,
+		BodyColors = nil,
+	}
+
+	local shirt = char:FindFirstChildOfClass("Shirt")
+	if shirt then
+		snapshot.ShirtTemplate = shirt.ShirtTemplate
 	end
 
-	local myHum = GetHumanoid(LocalPlayer)
-	if myHum then
-		local okApplied, appliedDesc = pcall(function()
-			return myHum:GetAppliedDescription()
-		end)
-		if okApplied and appliedDesc then
-			SavedOwnDescription = appliedDesc
+	local pants = char:FindFirstChildOfClass("Pants")
+	if pants then
+		snapshot.PantsTemplate = pants.PantsTemplate
+	end
+
+	local bodyColors = char:FindFirstChildOfClass("BodyColors")
+	if bodyColors then
+		snapshot.BodyColors = bodyColors:Clone()
+	end
+
+	for _, item in ipairs(char:GetChildren()) do
+		if item:IsA("Accessory") then
+			table.insert(snapshot.Accessories, item:Clone())
 		end
 	end
+
+	return snapshot
+end
+
+local function CaptureOwnAppearance()
+	local char = LocalPlayer.Character
+	if char then
+		SavedOwnAppearance = CaptureCharacterSnapshot(char)
+	end
+end
+
+local function ApplyAppearanceSnapshot(char, snapshot)
+	if not char or not snapshot then return false end
+
+	-- Mevcut aksesuarları temizle
+	for _, item in ipairs(char:GetChildren()) do
+		if item:IsA("Accessory") then
+			item:Destroy()
+		end
+	end
+
+	-- Shirt ve Pants uygula
+	local shirt = char:FindFirstChildOfClass("Shirt")
+	if snapshot.ShirtTemplate then
+		if not shirt then
+			shirt = Instance.new("Shirt")
+			shirt.Parent = char
+		end
+		shirt.ShirtTemplate = snapshot.ShirtTemplate
+	elseif shirt then
+		shirt:Destroy()
+	end
+
+	local pants = char:FindFirstChildOfClass("Pants")
+	if snapshot.PantsTemplate then
+		if not pants then
+			pants = Instance.new("Pants")
+			pants.Parent = char
+		end
+		pants.PantsTemplate = snapshot.PantsTemplate
+	elseif pants then
+		pants:Destroy()
+	end
+
+	-- BodyColors uygula
+	local oldBC = char:FindFirstChildOfClass("BodyColors")
+	if oldBC then
+		oldBC:Destroy()
+	end
+	if snapshot.BodyColors then
+		local bcClone = snapshot.BodyColors:Clone()
+		bcClone.Parent = char
+	end
+
+	-- Aksesuarları ekle
+	for _, acc in ipairs(snapshot.Accessories) do
+		local accClone = acc:Clone()
+		accClone.Parent = char
+	end
+
+	return true
 end
 
 task.spawn(function()
 	task.wait(0.5)
-	CaptureOwnDescription()
+	CaptureOwnAppearance()
 end)
 
 -- ==================== 0. OYUNCU SEÇME SEKMESİ ====================
@@ -386,82 +459,59 @@ local function ResetCamera()
 end
 
 local function CopyTargetAvatar(targetPlayer)
-	local myHum = GetHumanoid(LocalPlayer)
-
 	if not targetPlayer then
 		SelectedLabel.Text = "  Önce bir oyuncu seçin!"
 		return
 	end
 
-	if not myHum then
-		SelectedLabel.Text = "  Karakterin yüklenmedi!"
+	local myChar = LocalPlayer.Character
+	local targetChar = targetPlayer.Character
+
+	if not myChar or not targetChar then
+		SelectedLabel.Text = "  Karakterler yüklenmedi!"
 		return
 	end
 
-	if not SavedOwnDescription and not HasCopiedAvatar then
-		CaptureOwnDescription()
+	if not SavedOwnAppearance and not HasCopiedAvatar then
+		CaptureOwnAppearance()
 	end
 
-	local ok, descOrErr = pcall(function()
-		return Players:GetHumanoidDescriptionFromUserIdAsync(targetPlayer.UserId)
+	local targetSnapshot = CaptureCharacterSnapshot(targetChar)
+	local ok, err = pcall(function()
+		ApplyAppearanceSnapshot(myChar, targetSnapshot)
 	end)
 
-	if not ok or not descOrErr then
-		local targetHum = GetHumanoid(targetPlayer)
-		if targetHum then
-			ok, descOrErr = pcall(function()
-				return targetHum:GetAppliedDescription()
-			end)
-		end
-	end
-
-	if not ok or not descOrErr then
-		SelectedLabel.Text = "  Avatar verisi alınamadı!"
-		warn("[Utku Mega Hub] Avatar alma hatası: " .. tostring(descOrErr))
-		return
-	end
-
-	local applied, applyErr = pcall(function()
-		myHum:ApplyDescriptionAsync(descOrErr)
-	end)
-
-	if applied then
+	if ok then
 		HasCopiedAvatar = true
-		SelectedLabel.Text = "  Avatar kopyalandı: " .. targetPlayer.Name
+		SelectedLabel.Text = "  Yerel görünüm kopyalandı: " .. targetPlayer.Name
 	else
-		SelectedLabel.Text = "  Oyun avatar sistemini engelledi!"
-		warn("[Utku Mega Hub] ApplyDescriptionAsync hatası: " .. tostring(applyErr))
+		SelectedLabel.Text = "  Kopyalama sırasında hata oluştu!"
+		warn("[Utku Mega Hub] Yerel kopyalama hatası: " .. tostring(err))
 	end
 end
 
 local function RestoreOwnAvatar()
-	local myHum = GetHumanoid(LocalPlayer)
-	if not myHum then
+	local myChar = LocalPlayer.Character
+	if not myChar then
 		SelectedLabel.Text = "  Karakterin yüklenmedi!"
 		return
 	end
 
-	local ok, ownDesc = pcall(function()
-		return Players:GetHumanoidDescriptionFromUserIdAsync(LocalPlayer.UserId)
-	end)
-
-	local descToApply = (ok and ownDesc) or SavedOwnDescription
-
-	if not descToApply then
-		SelectedLabel.Text = "  Kendi avatar yedeğin bulunamadı!"
+	if not SavedOwnAppearance then
+		SelectedLabel.Text = "  Kayıtlı kendi görünümün yok!"
 		return
 	end
 
-	local applied, applyErr = pcall(function()
-		myHum:ApplyDescriptionAsync(descToApply)
+	local ok, err = pcall(function()
+		ApplyAppearanceSnapshot(myChar, SavedOwnAppearance)
 	end)
 
-	if applied then
+	if ok then
 		HasCopiedAvatar = false
-		SelectedLabel.Text = "  Kendi avatarına geri dönüldü!"
+		SelectedLabel.Text = "  Kendi görünümüne geri dönüldü!"
 	else
-		SelectedLabel.Text = "  Avatar geri yüklenemedi!"
-		warn("[Utku Mega Hub] RestoreOwnAvatar hatası: " .. tostring(applyErr))
+		SelectedLabel.Text = "  Görünüm geri yüklenemedi!"
+		warn("[Utku Mega Hub] Geri yükleme hatası: " .. tostring(err))
 	end
 end
 
@@ -502,7 +552,7 @@ LocalPlayer.CharacterAdded:Connect(function()
 		ResetCamera()
 	end
 	if not HasCopiedAvatar then
-		CaptureOwnDescription()
+		CaptureOwnAppearance()
 	end
 end)
 
