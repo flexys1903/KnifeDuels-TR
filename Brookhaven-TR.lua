@@ -48,6 +48,99 @@ local function AddStroke(instance, color, thickness, transparency)
 	return stroke
 end
 
+-- Ortak Pano Kopyalama Yardımcısı
+local function CopyToClipboardSafe(text)
+	if typeof(text) ~= "string" or text == "" then
+		return false
+	end
+
+	local candidates = {
+		setclipboard,
+		toclipboard,
+		set_clipboard,
+		syn and syn.write_clipboard,
+		Clipboard and Clipboard.set,
+	}
+
+	for _, fn in ipairs(candidates) do
+		if type(fn) == "function" then
+			local ok = pcall(function()
+				fn(text)
+			end)
+			if ok then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
+-- Pano çalışmazsa metni seçip kopyalamak için yedek modal pencere
+local function ShowCopyFallbackModal(titleText, contentText)
+	local oldModal = ScreenGui:FindFirstChild("CopyFallbackModal")
+	if oldModal then
+		oldModal:Destroy()
+	end
+
+	local modal = Instance.new("Frame")
+	modal.Name = "CopyFallbackModal"
+	modal.Parent = ScreenGui
+	modal.Size = UDim2.new(0, 360, 0, 220)
+	modal.Position = UDim2.new(0.5, -180, 0.5, -110)
+	modal.BackgroundColor3 = HEADER_COLOR
+	modal.BorderSizePixel = 0
+	modal.ZIndex = 20
+	AddCorner(modal, 10)
+	AddStroke(modal, BEIGE_ACCENT, 1.3, 0.25)
+
+	local topLbl = Instance.new("TextLabel")
+	topLbl.Parent = modal
+	topLbl.Size = UDim2.new(1, -44, 0, 32)
+	topLbl.Position = UDim2.new(0, 10, 0, 4)
+	topLbl.BackgroundTransparency = 1
+	topLbl.Text = titleText
+	topLbl.TextColor3 = BEIGE_ACCENT
+	topLbl.Font = Enum.Font.GothamBold
+	topLbl.TextSize = 12
+	topLbl.TextXAlignment = Enum.TextXAlignment.Left
+	topLbl.ZIndex = 21
+
+	local closeModalBtn = Instance.new("TextButton")
+	closeModalBtn.Parent = modal
+	closeModalBtn.Size = UDim2.new(0, 26, 0, 26)
+	closeModalBtn.Position = UDim2.new(1, -34, 0, 7)
+	closeModalBtn.BackgroundColor3 = BTN_COLOR
+	closeModalBtn.Text = "×"
+	closeModalBtn.TextColor3 = TEXT_COLOR
+	closeModalBtn.Font = Enum.Font.GothamBold
+	closeModalBtn.TextSize = 16
+	closeModalBtn.ZIndex = 21
+	AddCorner(closeModalBtn, 6)
+
+	closeModalBtn.MouseButton1Click:Connect(function()
+		modal:Destroy()
+	end)
+
+	local box = Instance.new("TextBox")
+	box.Parent = modal
+	box.Size = UDim2.new(1, -20, 1, -46)
+	box.Position = UDim2.new(0, 10, 0, 38)
+	box.BackgroundColor3 = BG_COLOR
+	box.BorderSizePixel = 0
+	box.Text = contentText
+	box.TextColor3 = TEXT_COLOR
+	box.Font = Enum.Font.Code
+	box.TextSize = 10
+	box.TextXAlignment = Enum.TextXAlignment.Left
+	box.TextYAlignment = Enum.TextYAlignment.Top
+	box.MultiLine = true
+	box.ClearTextOnFocus = false
+	box.TextEditable = false
+	box.ZIndex = 21
+	AddCorner(box, 7)
+end
+
 -- 1. YÜZEN AÇ/KAPAT BUTONU (MOBİL & PC)
 local ToggleBtn = Instance.new("TextButton")
 ToggleBtn.Name = "ToggleBtn"
@@ -359,7 +452,6 @@ local function ResetCamera()
 	end
 end
 
--- Mevcut aksesuarları bozmadan hedef görünümü klonlama
 local function CopyOutfitSoft(targetPlayer)
 	if not targetPlayer then
 		SelectedLabel.Text = "  Önce bir oyuncu seçin!"
@@ -410,7 +502,6 @@ local function CopyOutfitSoft(targetPlayer)
 	SelectedLabel.Text = "  Görünüm klonlandı: " .. targetPlayer.Name
 end
 
--- ReplicatedStorage içindeki Remote'ları F9'a yazdırıp otomatik panoya kopyalama
 local function LogRemotes()
 	local entries = {}
 	local count = 0
@@ -425,21 +516,18 @@ local function LogRemotes()
 	end
 
 	local fullText = table.concat(entries, "\n")
-	local copied = false
-
-	pcall(function()
-		if setclipboard and count > 0 then
-			setclipboard(fullText)
-			copied = true
-		end
-	end)
 
 	if count == 0 then
 		SelectedLabel.Text = "  Hiç Remote bulunamadı!"
-	elseif copied then
+		return
+	end
+
+	local copied = CopyToClipboardSafe(fullText)
+	if copied then
 		SelectedLabel.Text = "  " .. tostring(count) .. " Remote panoya kopyalandı!"
 	else
-		SelectedLabel.Text = "  " .. tostring(count) .. " Remote F9'a yazıldı (setclipboard yok)"
+		SelectedLabel.Text = "  Pano kapalı, pencere açıldı!"
+		ShowCopyFallbackModal("Remote Listesi (" .. tostring(count) .. ")", fullText)
 	end
 end
 
@@ -665,19 +753,14 @@ AddCorner(IGButton, 7)
 AddStroke(IGButton, BEIGE_ACCENT, 1, 0.7)
 
 IGButton.MouseButton1Click:Connect(function()
-	local copied = false
-	pcall(function()
-		if setclipboard then
-			setclipboard("https://instagram.com/utku.ss")
-			copied = true
-		end
-	end)
+	local copied = CopyToClipboardSafe("https://instagram.com/utku.ss")
 	if copied then
 		IGButton.Text = "Link Kopyalandı!"
 		task.wait(1.5)
 		IGButton.Text = "Instagram: @utku.ss (Kopyala)"
 	else
-		IGButton.Text = "Bu executor setclipboard desteklemiyor"
+		IGButton.Text = "Pano kapalı, pencere açıldı!"
+		ShowCopyFallbackModal("Instagram Linki", "https://instagram.com/utku.ss")
 		task.wait(1.5)
 		IGButton.Text = "Instagram: @utku.ss (Kopyala)"
 	end
