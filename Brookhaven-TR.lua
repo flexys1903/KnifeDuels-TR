@@ -1,6 +1,7 @@
 -- Roblox Hizmetleri
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
@@ -255,8 +256,6 @@ local VisualsTab = CreateTab("Visuals")
 local AboutTab = CreateTab("Hakkımda")
 
 local SelectedTarget = nil
-local SavedOwnAppearance = nil
-local HasCopiedAvatar = false
 
 local function GetHRP(player)
 	local char = player and player.Character
@@ -267,115 +266,6 @@ local function GetHumanoid(player)
 	local char = player and player.Character
 	return char and char:FindFirstChildOfClass("Humanoid")
 end
-
-local function CaptureCharacterSnapshot(char)
-	if not char then return nil end
-
-	local snapshot = {
-		Accessories = {},
-		ShirtTemplate = nil,
-		PantsTemplate = nil,
-		BodyColors = nil,
-	}
-
-	local shirt = char:FindFirstChildOfClass("Shirt")
-	if shirt then
-		snapshot.ShirtTemplate = shirt.ShirtTemplate
-	end
-
-	local pants = char:FindFirstChildOfClass("Pants")
-	if pants then
-		snapshot.PantsTemplate = pants.PantsTemplate
-	end
-
-	local bodyColors = char:FindFirstChildOfClass("BodyColors")
-	if bodyColors then
-		snapshot.BodyColors = bodyColors:Clone()
-	end
-
-	for _, item in ipairs(char:GetChildren()) do
-		if item:IsA("Accessory") then
-			table.insert(snapshot.Accessories, item:Clone())
-		end
-	end
-
-	return snapshot
-end
-
-local function CaptureOwnAppearance()
-	local char = LocalPlayer.Character
-	if char then
-		SavedOwnAppearance = CaptureCharacterSnapshot(char)
-	end
-end
-
-local function ApplyAppearanceSnapshot(char, snapshot)
-	if not char or not snapshot then return false end
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	if not hum then return false end
-
-	-- Mevcut aksesuarları temizle
-	for _, item in ipairs(char:GetChildren()) do
-		if item:IsA("Accessory") then
-			pcall(function() item:Destroy() end)
-		end
-	end
-
-	-- Shirt uygula
-	local shirt = char:FindFirstChildOfClass("Shirt")
-	if snapshot.ShirtTemplate and snapshot.ShirtTemplate ~= "" then
-		if not shirt then
-			shirt = Instance.new("Shirt")
-			shirt.Parent = char
-		end
-		shirt.ShirtTemplate = snapshot.ShirtTemplate
-	elseif shirt then
-		shirt:Destroy()
-	end
-
-	-- Pants uygula
-	local pants = char:FindFirstChildOfClass("Pants")
-	if snapshot.PantsTemplate and snapshot.PantsTemplate ~= "" then
-		if not pants then
-			pants = Instance.new("Pants")
-			pants.Parent = char
-		end
-		pants.PantsTemplate = snapshot.PantsTemplate
-	elseif pants then
-		pants:Destroy()
-	end
-
-	-- BodyColors uygula
-	local oldBC = char:FindFirstChildOfClass("BodyColors")
-	if oldBC then
-		oldBC:Destroy()
-	end
-	if snapshot.BodyColors then
-		local okBC, bcClone = pcall(function()
-			return snapshot.BodyColors:Clone()
-		end)
-		if okBC and bcClone then
-			bcClone.Parent = char
-		end
-	end
-
-	-- Aksesuarları Humanoid:AddAccessory ile ekle
-	for _, acc in ipairs(snapshot.Accessories) do
-		pcall(function()
-			local accClone = acc:Clone()
-			if accClone and accClone:IsA("Accessory") then
-				hum:AddAccessory(accClone)
-			end
-		end)
-	end
-
-	return true
-end
-
-task.spawn(function()
-	task.wait(0.5)
-	CaptureOwnAppearance()
-end)
 
 -- ==================== 0. OYUNCU SEÇME SEKMESİ ====================
 local SelectedLabel = Instance.new("TextLabel")
@@ -469,7 +359,8 @@ local function ResetCamera()
 	end
 end
 
-local function CopyTargetAvatar(targetPlayer)
+-- Mevcut aksesuarları bozmadan hedef görünümü klonlama
+local function CopyOutfitSoft(targetPlayer)
 	if not targetPlayer then
 		SelectedLabel.Text = "  Önce bir oyuncu seçin!"
 		return
@@ -477,53 +368,58 @@ local function CopyTargetAvatar(targetPlayer)
 
 	local myChar = LocalPlayer.Character
 	local targetChar = targetPlayer.Character
-
 	if not myChar or not targetChar then
 		SelectedLabel.Text = "  Karakterler yüklenmedi!"
 		return
 	end
 
-	if not SavedOwnAppearance and not HasCopiedAvatar then
-		CaptureOwnAppearance()
+	local tShirt = targetChar:FindFirstChildOfClass("Shirt")
+	local tPants = targetChar:FindFirstChildOfClass("Pants")
+	local tBC = targetChar:FindFirstChildOfClass("BodyColors")
+
+	if tShirt and tShirt.ShirtTemplate ~= "" then
+		local myShirt = myChar:FindFirstChildOfClass("Shirt") or Instance.new("Shirt")
+		myShirt.ShirtTemplate = tShirt.ShirtTemplate
+		myShirt.Parent = myChar
 	end
 
-	local targetSnapshot = CaptureCharacterSnapshot(targetChar)
-	local ok, err = pcall(function()
-		ApplyAppearanceSnapshot(myChar, targetSnapshot)
-	end)
-
-	if ok then
-		HasCopiedAvatar = true
-		SelectedLabel.Text = "  Yerel görünüm kopyalandı: " .. targetPlayer.Name
-	else
-		SelectedLabel.Text = "  Kopyalama sırasında hata oluştu!"
-		warn("[Utku Mega Hub] Yerel kopyalama hatası: " .. tostring(err))
+	if tPants and tPants.PantsTemplate ~= "" then
+		local myPants = myChar:FindFirstChildOfClass("Pants") or Instance.new("Pants")
+		myPants.PantsTemplate = tPants.PantsTemplate
+		myPants.Parent = myChar
 	end
+
+	if tBC then
+		local oldBC = myChar:FindFirstChildOfClass("BodyColors")
+		if oldBC then oldBC:Destroy() end
+		local okBC, cloneBC = pcall(function() return tBC:Clone() end)
+		if okBC and cloneBC then cloneBC.Parent = myChar end
+	end
+
+	for _, item in ipairs(targetChar:GetChildren()) do
+		if item:IsA("Accessory") then
+			pcall(function()
+				local cloneAcc = item:Clone()
+				if cloneAcc then
+					cloneAcc.Parent = myChar
+				end
+			end)
+		end
+	end
+
+	SelectedLabel.Text = "  Görünüm klonlandı: " .. targetPlayer.Name
 end
 
-local function RestoreOwnAvatar()
-	local myChar = LocalPlayer.Character
-	if not myChar then
-		SelectedLabel.Text = "  Karakterin yüklenmedi!"
-		return
+-- ReplicatedStorage içindeki RemoteEvent / RemoteFunction isimlerini konsola listeleme yardımcısı
+local function LogRemotes()
+	local count = 0
+	for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
+		if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+			count += 1
+			print("[Remote] " .. obj.ClassName .. " -> " .. obj:GetFullName())
+		end
 	end
-
-	if not SavedOwnAppearance then
-		SelectedLabel.Text = "  Kayıtlı kendi görünümün yok!"
-		return
-	end
-
-	local ok, err = pcall(function()
-		ApplyAppearanceSnapshot(myChar, SavedOwnAppearance)
-	end)
-
-	if ok then
-		HasCopiedAvatar = false
-		SelectedLabel.Text = "  Kendi görünümüne geri dönüldü!"
-	else
-		SelectedLabel.Text = "  Görünüm geri yüklenemedi!"
-		warn("[Utku Mega Hub] Geri yükleme hatası: " .. tostring(err))
-	end
+	SelectedLabel.Text = "  " .. tostring(count) .. " Remote konsola yazıldı (F9)"
 end
 
 ViewBtn = CreateButton(ToolsTab, "Seçilen Oyuncuyu İzle: KAPALI", function()
@@ -549,21 +445,16 @@ CreateButton(ToolsTab, "Seçilen Oyuncuya Işınlan", function()
 	end
 end)
 
-CreateButton(ToolsTab, "Seçilen Oyuncunun Avatarını Kopyala", function()
-	CopyTargetAvatar(SelectedTarget)
+CreateButton(ToolsTab, "Kıyafet & Aksesuar Kopyala (Soft)", function()
+	CopyOutfitSoft(SelectedTarget)
 end)
 
-CreateButton(ToolsTab, "Kendi Avatarıma Dön", function()
-	RestoreOwnAvatar()
-end)
+CreateButton(ToolsTab, "Oyun Remote'larını Tara (F9)", LogRemotes)
 
 LocalPlayer.CharacterAdded:Connect(function()
 	task.wait(0.35)
 	if Viewing then
 		ResetCamera()
-	end
-	if not HasCopiedAvatar then
-		CaptureOwnAppearance()
 	end
 end)
 
