@@ -340,6 +340,122 @@ local function CreateInfoLabel(parent, text, height)
 	return lbl
 end
 
+local function GetGameRemote(remoteName)
+	local remotesFolder = ReplicatedStorage:FindFirstChild("Remotes")
+	if not remotesFolder then return nil end
+	return remotesFolder:FindFirstChild(remoteName)
+end
+
+local function FireGameRemote(remoteName, ...)
+	local remote = GetGameRemote(remoteName)
+	if not remote then
+		return false, "Bulunamadı"
+	end
+
+	local args = {...}
+	local ok, res = pcall(function()
+		if remote:IsA("RemoteEvent") then
+			remote:FireServer(table.unpack(args))
+			return true
+		elseif remote:IsA("RemoteFunction") then
+			return remote:InvokeServer(table.unpack(args))
+		end
+	end)
+	return ok, res
+end
+
+local function ExtractAssetIdFromUrl(urlStr)
+	if type(urlStr) ~= "string" then return nil end
+	local idMatch = string.match(urlStr, "id=(%d+)") or string.match(urlStr, "(%d+)$")
+	return idMatch and tonumber(idMatch) or nil
+end
+
+local function CopyAvatarViaRemotes(targetPlayer)
+	if not targetPlayer then
+		SelectedLabel.Text = "  Önce bir oyuncu seçin!"
+		return
+	end
+
+	local targetChar = targetPlayer.Character
+	if not targetChar then
+		SelectedLabel.Text = "  Hedef karakter yüklenmedi!"
+		return
+	end
+
+	local triedCount = 0
+	local successCount = 0
+
+	-- 1. Tişört ID'si
+	local shirt = targetChar:FindFirstChildOfClass("Shirt")
+	local shirtId = shirt and ExtractAssetIdFromUrl(shirt.ShirtTemplate)
+	if shirtId then
+		triedCount += 1
+		local ok = FireGameRemote("WearShirt", shirtId)
+		if not ok then
+			ok = FireGameRemote("Wear", shirtId)
+		end
+		if ok then successCount += 1 end
+		print("[AvatarCopy] ShirtId:", shirtId, "-> ok:", tostring(ok))
+	end
+
+	-- 2. Pantolon ID'si
+	local pants = targetChar:FindFirstChildOfClass("Pants")
+	local pantsId = pants and ExtractAssetIdFromUrl(pants.PantsTemplate)
+	if pantsId then
+		triedCount += 1
+		local ok = FireGameRemote("WearPants", pantsId)
+		if not ok then
+			ok = FireGameRemote("Wear", pantsId)
+		end
+		if ok then successCount += 1 end
+		print("[AvatarCopy] PantsId:", pantsId, "-> ok:", tostring(ok))
+	end
+
+	-- 3. Ten Rengi (BodyColors)
+	local bc = targetChar:FindFirstChildOfClass("BodyColors")
+	if bc then
+		triedCount += 1
+		local ok = FireGameRemote("ChangeBodyColor", bc.TorsoColor3)
+		if ok then successCount += 1 end
+		print("[AvatarCopy] TorsoColor -> ok:", tostring(ok))
+	end
+
+	-- 4. Aksesuarlar (Accessory -> Handle -> MeshId / SpecialMesh / StringValue AssetId)
+	for _, acc in ipairs(targetChar:GetChildren()) do
+		if acc:IsA("Accessory") then
+			local accId = nil
+			for _, desc in ipairs(acc:GetDescendants()) do
+				if desc:IsA("StringValue") or desc:IsA("IntValue") or desc:IsA("NumberValue") then
+					local valNum = tonumber(tostring(desc.Value))
+					if valNum and valNum > 1000 then
+						accId = valNum
+						break
+					end
+				elseif desc:IsA("SpecialMesh") and type(desc.MeshId) == "string" then
+					accId = ExtractAssetIdFromUrl(desc.MeshId)
+					if accId then break end
+				elseif desc:IsA("MeshPart") and type(desc.MeshId) == "string" then
+					accId = ExtractAssetIdFromUrl(desc.MeshId)
+					if accId then break end
+				end
+			end
+
+			if accId then
+				triedCount += 1
+				local ok = FireGameRemote("Wear", accId)
+				if ok then successCount += 1 end
+				print("[AvatarCopy] Accessory:", acc.Name, "ID:", accId, "-> ok:", tostring(ok))
+			end
+		end
+	end
+
+	if triedCount == 0 then
+		SelectedLabel.Text = "  Kopyalanabilir ID bulunamadı!"
+	else
+		SelectedLabel.Text = "  Avatar denendi (" .. tostring(successCount) .. "/" .. tostring(triedCount) .. " çağrı)"
+	end
+end
+
 -- SEKMELERİ OLUŞTUR
 local TargetTab = CreateTab("Oyuncu Seç")
 local ToolsTab = CreateTab("İşlemler")
@@ -437,9 +553,14 @@ Players.PlayerRemoving:Connect(function(plr)
 	RefreshPlayerList()
 end)
 
--- ==================== 1. İŞLEMLER SEKMESİ (VIEW, TP & AVATAR) ====================
+-- ==================== 1. İŞLEMLER SEKMESİ (VIEW, TP, NOCLIP, FLY & AVATAR) ====================
 local Viewing = false
+local NoclipEnabled = false
+local FlyEnabled = false
+
 local ViewBtn
+local NoclipBtn
+local FlyBtn
 
 local function ResetCamera()
 	Viewing = false
@@ -452,54 +573,44 @@ local function ResetCamera()
 	end
 end
 
-local function CopyOutfitSoft(targetPlayer)
-	if not targetPlayer then
-		SelectedLabel.Text = "  Önce bir oyuncu seçin!"
-		return
-	end
-
-	local myChar = LocalPlayer.Character
-	local targetChar = targetPlayer.Character
-	if not myChar or not targetChar then
-		SelectedLabel.Text = "  Karakterler yüklenmedi!"
-		return
-	end
-
-	local tShirt = targetChar:FindFirstChildOfClass("Shirt")
-	local tPants = targetChar:FindFirstChildOfClass("Pants")
-	local tBC = targetChar:FindFirstChildOfClass("BodyColors")
-
-	if tShirt and tShirt.ShirtTemplate ~= "" then
-		local myShirt = myChar:FindFirstChildOfClass("Shirt") or Instance.new("Shirt")
-		myShirt.ShirtTemplate = tShirt.ShirtTemplate
-		myShirt.Parent = myChar
-	end
-
-	if tPants and tPants.PantsTemplate ~= "" then
-		local myPants = myChar:FindFirstChildOfClass("Pants") or Instance.new("Pants")
-		myPants.PantsTemplate = tPants.PantsTemplate
-		myPants.Parent = myChar
-	end
-
-	if tBC then
-		local oldBC = myChar:FindFirstChildOfClass("BodyColors")
-		if oldBC then oldBC:Destroy() end
-		local okBC, cloneBC = pcall(function() return tBC:Clone() end)
-		if okBC and cloneBC then cloneBC.Parent = myChar end
-	end
-
-	for _, item in ipairs(targetChar:GetChildren()) do
-		if item:IsA("Accessory") then
-			pcall(function()
-				local cloneAcc = item:Clone()
-				if cloneAcc then
-					cloneAcc.Parent = myChar
-				end
-			end)
+local function SetNoclipState(enabled)
+	NoclipEnabled = enabled
+	if enabled then
+		if FireGameRemote("NoClip") then
+			SelectedLabel.Text = "  NoClip aktif edildi!"
+		else
+			SelectedLabel.Text = "  NoClip remote bulunamadı!"
+		end
+		if NoclipBtn then
+			NoclipBtn.Text = "Noclip: AÇIK"
+		end
+	else
+		FireGameRemote("UnNoClip")
+		SelectedLabel.Text = "  NoClip kapatıldı!"
+		if NoclipBtn then
+			NoclipBtn.Text = "Noclip: KAPALI"
 		end
 	end
+end
 
-	SelectedLabel.Text = "  Görünüm klonlandı: " .. targetPlayer.Name
+local function SetFlyState(enabled)
+	FlyEnabled = enabled
+	if enabled then
+		if FireGameRemote("StartFly") then
+			SelectedLabel.Text = "  Fly aktif edildi!"
+		else
+			SelectedLabel.Text = "  StartFly remote bulunamadı!"
+		end
+		if FlyBtn then
+			FlyBtn.Text = "Fly: AÇIK"
+		end
+	else
+		FireGameRemote("StopFly")
+		SelectedLabel.Text = "  Fly kapatıldı!"
+		if FlyBtn then
+			FlyBtn.Text = "Fly: KAPALI"
+		end
+	end
 end
 
 local function LogRemotes()
@@ -554,8 +665,16 @@ CreateButton(ToolsTab, "Seçilen Oyuncuya Işınlan", function()
 	end
 end)
 
-CreateButton(ToolsTab, "Kıyafet & Aksesuar Kopyala (Soft)", function()
-	CopyOutfitSoft(SelectedTarget)
+NoclipBtn = CreateButton(ToolsTab, "Noclip: KAPALI", function()
+	SetNoclipState(not NoclipEnabled)
+end)
+
+FlyBtn = CreateButton(ToolsTab, "Fly: KAPALI", function()
+	SetFlyState(not FlyEnabled)
+end)
+
+CreateButton(ToolsTab, "Avatar Kopyala (Remote)", function()
+	CopyAvatarViaRemotes(SelectedTarget)
 end)
 
 CreateButton(ToolsTab, "Oyun Remote'larını Tara (F9)", LogRemotes)
@@ -564,6 +683,12 @@ LocalPlayer.CharacterAdded:Connect(function()
 	task.wait(0.35)
 	if Viewing then
 		ResetCamera()
+	end
+	if NoclipEnabled then
+		SetNoclipState(false)
+	end
+	if FlyEnabled then
+		SetFlyState(false)
 	end
 end)
 
