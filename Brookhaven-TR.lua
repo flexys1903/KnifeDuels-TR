@@ -269,13 +269,21 @@ local function GetHumanoid(player)
 end
 
 local function CaptureOwnDescription()
+	local ok, desc = pcall(function()
+		return Players:GetHumanoidDescriptionFromUserIdAsync(LocalPlayer.UserId)
+	end)
+	if ok and desc then
+		SavedOwnDescription = desc
+		return
+	end
+
 	local myHum = GetHumanoid(LocalPlayer)
 	if myHum then
-		local ok, desc = pcall(function()
+		local okApplied, appliedDesc = pcall(function()
 			return myHum:GetAppliedDescription()
 		end)
-		if ok and desc then
-			SavedOwnDescription = desc
+		if okApplied and appliedDesc then
+			SavedOwnDescription = appliedDesc
 		end
 	end
 end
@@ -379,15 +387,14 @@ end
 
 local function CopyTargetAvatar(targetPlayer)
 	local myHum = GetHumanoid(LocalPlayer)
-	local targetHum = GetHumanoid(targetPlayer)
 
 	if not targetPlayer then
 		SelectedLabel.Text = "  Önce bir oyuncu seçin!"
 		return
 	end
 
-	if not myHum or not targetHum then
-		SelectedLabel.Text = "  Karakter yüklenmedi!"
+	if not myHum then
+		SelectedLabel.Text = "  Karakterin yüklenmedi!"
 		return
 	end
 
@@ -396,41 +403,57 @@ local function CopyTargetAvatar(targetPlayer)
 	end
 
 	local ok, descOrErr = pcall(function()
-		return targetHum:GetAppliedDescription()
+		return Players:GetHumanoidDescriptionFromUserIdAsync(targetPlayer.UserId)
 	end)
 
 	if not ok or not descOrErr then
-		SelectedLabel.Text = "  Avatar bilgisi alınamadı!"
+		local targetHum = GetHumanoid(targetPlayer)
+		if targetHum then
+			ok, descOrErr = pcall(function()
+				return targetHum:GetAppliedDescription()
+			end)
+		end
+	end
+
+	if not ok or not descOrErr then
+		SelectedLabel.Text = "  Avatar verisi alınamadı!"
+		warn("[Utku Mega Hub] Avatar alma hatası: " .. tostring(descOrErr))
 		return
 	end
 
 	local applied, applyErr = pcall(function()
-		myHum:ApplyDescription(descOrErr)
+		myHum:ApplyDescriptionAsync(descOrErr)
 	end)
 
 	if applied then
 		HasCopiedAvatar = true
 		SelectedLabel.Text = "  Avatar kopyalandı: " .. targetPlayer.Name
 	else
-		SelectedLabel.Text = "  Kopyalama engellendi/başarısız!"
-		warn("[Utku Mega Hub] ApplyDescription hatası: " .. tostring(applyErr))
+		SelectedLabel.Text = "  Oyun avatar sistemini engelledi!"
+		warn("[Utku Mega Hub] ApplyDescriptionAsync hatası: " .. tostring(applyErr))
 	end
 end
 
 local function RestoreOwnAvatar()
 	local myHum = GetHumanoid(LocalPlayer)
 	if not myHum then
-		SelectedLabel.Text = "  Karakter yüklenmedi!"
+		SelectedLabel.Text = "  Karakterin yüklenmedi!"
 		return
 	end
 
-	if not SavedOwnDescription then
-		SelectedLabel.Text = "  Kayıtlı kendi avatarın bulunamadı!"
+	local ok, ownDesc = pcall(function()
+		return Players:GetHumanoidDescriptionFromUserIdAsync(LocalPlayer.UserId)
+	end)
+
+	local descToApply = (ok and ownDesc) or SavedOwnDescription
+
+	if not descToApply then
+		SelectedLabel.Text = "  Kendi avatar yedeğin bulunamadı!"
 		return
 	end
 
 	local applied, applyErr = pcall(function()
-		myHum:ApplyDescription(SavedOwnDescription)
+		myHum:ApplyDescriptionAsync(descToApply)
 	end)
 
 	if applied then
