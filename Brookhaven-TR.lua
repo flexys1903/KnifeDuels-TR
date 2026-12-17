@@ -410,16 +410,37 @@ local function CopyOutfitSoft(targetPlayer)
 	SelectedLabel.Text = "  Görünüm klonlandı: " .. targetPlayer.Name
 end
 
--- ReplicatedStorage içindeki RemoteEvent / RemoteFunction isimlerini konsola listeleme yardımcısı
+-- ReplicatedStorage içindeki Remote'ları F9'a yazdırıp otomatik panoya kopyalama
 local function LogRemotes()
+	local entries = {}
 	local count = 0
+
 	for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
 		if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
 			count += 1
-			print("[Remote] " .. obj.ClassName .. " -> " .. obj:GetFullName())
+			local line = obj.ClassName .. " -> " .. obj:GetFullName()
+			table.insert(entries, line)
+			print("[Remote] " .. line)
 		end
 	end
-	SelectedLabel.Text = "  " .. tostring(count) .. " Remote konsola yazıldı (F9)"
+
+	local fullText = table.concat(entries, "\n")
+	local copied = false
+
+	pcall(function()
+		if setclipboard and count > 0 then
+			setclipboard(fullText)
+			copied = true
+		end
+	end)
+
+	if count == 0 then
+		SelectedLabel.Text = "  Hiç Remote bulunamadı!"
+	elseif copied then
+		SelectedLabel.Text = "  " .. tostring(count) .. " Remote panoya kopyalandı!"
+	else
+		SelectedLabel.Text = "  " .. tostring(count) .. " Remote F9'a yazıldı (setclipboard yok)"
+	end
 end
 
 ViewBtn = CreateButton(ToolsTab, "Seçilen Oyuncuyu İzle: KAPALI", function()
