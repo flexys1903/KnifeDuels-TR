@@ -311,17 +311,19 @@ end
 
 local function ApplyAppearanceSnapshot(char, snapshot)
 	if not char or not snapshot then return false end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not hum then return false end
 
 	-- Mevcut aksesuarları temizle
 	for _, item in ipairs(char:GetChildren()) do
 		if item:IsA("Accessory") then
-			item:Destroy()
+			pcall(function() item:Destroy() end)
 		end
 	end
 
-	-- Shirt ve Pants uygula
+	-- Shirt uygula
 	local shirt = char:FindFirstChildOfClass("Shirt")
-	if snapshot.ShirtTemplate then
+	if snapshot.ShirtTemplate and snapshot.ShirtTemplate ~= "" then
 		if not shirt then
 			shirt = Instance.new("Shirt")
 			shirt.Parent = char
@@ -331,8 +333,9 @@ local function ApplyAppearanceSnapshot(char, snapshot)
 		shirt:Destroy()
 	end
 
+	-- Pants uygula
 	local pants = char:FindFirstChildOfClass("Pants")
-	if snapshot.PantsTemplate then
+	if snapshot.PantsTemplate and snapshot.PantsTemplate ~= "" then
 		if not pants then
 			pants = Instance.new("Pants")
 			pants.Parent = char
@@ -348,14 +351,22 @@ local function ApplyAppearanceSnapshot(char, snapshot)
 		oldBC:Destroy()
 	end
 	if snapshot.BodyColors then
-		local bcClone = snapshot.BodyColors:Clone()
-		bcClone.Parent = char
+		local okBC, bcClone = pcall(function()
+			return snapshot.BodyColors:Clone()
+		end)
+		if okBC and bcClone then
+			bcClone.Parent = char
+		end
 	end
 
-	-- Aksesuarları ekle
+	-- Aksesuarları Humanoid:AddAccessory ile ekle
 	for _, acc in ipairs(snapshot.Accessories) do
-		local accClone = acc:Clone()
-		accClone.Parent = char
+		pcall(function()
+			local accClone = acc:Clone()
+			if accClone and accClone:IsA("Accessory") then
+				hum:AddAccessory(accClone)
+			end
+		end)
 	end
 
 	return true
