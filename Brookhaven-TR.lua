@@ -12,16 +12,35 @@ local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
 for _, parentService in ipairs({PlayerGui, game:GetService("CoreGui")}) do
-	local existing = parentService:FindFirstChild("UtkuBrookhavenGUI")
-	if existing then existing:Destroy() end
+	pcall(function()
+		local existing = parentService:FindFirstChild("UtkuBrookhavenGUI")
+		if existing then existing:Destroy() end
+	end)
 end
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "UtkuBrookhavenGUI"
-ScreenGui.Parent = PlayerGui
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 999999
+
+local guiParentSet = false
+pcall(function()
+	if gethui then
+		ScreenGui.Parent = gethui()
+		guiParentSet = true
+	end
+end)
+if not guiParentSet then
+	pcall(function()
+		ScreenGui.Parent = game:GetService("CoreGui")
+		guiParentSet = true
+	end)
+end
+if not guiParentSet then
+	ScreenGui.Parent = PlayerGui
+end
 
 -- 14 Tema Paleti
 local Palettes = {
@@ -82,7 +101,7 @@ end
 
 -- Toast Bildirim
 local ToastHolder = Instance.new("Frame"); ToastHolder.Parent = ScreenGui; ToastHolder.AnchorPoint = Vector2.new(1, 1)
-ToastHolder.Position = UDim2.new(1, -16, 1, -16); ToastHolder.Size = UDim2.new(0, 275, 0, 180); ToastHolder.BackgroundTransparency = 1; ToastHolder.ZIndex = 50
+ToastHolder.Position = UDim2.new(1, -16, 1, -16); ToastHolder.Size = UDim2.new(0, 275, 0, 180); ToastHolder.BackgroundTransparency = 1; ToastHolder.ZIndex = 120
 local ToastLayout = Instance.new("UIListLayout"); ToastLayout.Parent = ToastHolder; ToastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom; ToastLayout.Padding = UDim.new(0, 6)
 
 local function Notify(msg, duration)
@@ -90,7 +109,7 @@ local function Notify(msg, duration)
 	local card = Instance.new("TextLabel"); card.Parent = ToastHolder; card.Size = UDim2.new(1, 0, 0, 34)
 	card.BackgroundColor3 = Theme.Header; card.BackgroundTransparency = 0.12; card.Text = "  " .. tostring(msg)
 	card.TextColor3 = Theme.Accent; card.Font = Enum.Font.GothamSemibold; card.TextSize = 11; card.TextXAlignment = Enum.TextXAlignment.Left
-	card.TextTruncate = Enum.TextTruncate.AtEnd; card.ZIndex = 51
+	card.TextTruncate = Enum.TextTruncate.AtEnd; card.ZIndex = 121
 	AddCorner(card, 8); local s = Instance.new("UIStroke"); s.Color = Theme.Accent; s.Thickness = 1; s.Transparency = 0.55; s.Parent = card
 	task.delay(duration, function()
 		if card and card.Parent then
@@ -110,9 +129,16 @@ end
 local function LoadConfig()
 	if type(isfile) ~= "function" or type(readfile) ~= "function" then return false end
 	local ok, raw = pcall(function() if isfile(CONFIG_FILE) then return readfile(CONFIG_FILE) end end)
-	if ok and type(raw) == "string" then
+	if ok and type(raw) == "string" and raw ~= "" then
 		local decOk, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
-		if decOk and type(decoded) == "table" then for k, v in pairs(decoded) do Config[k] = v end; return true end
+		if decOk and type(decoded) == "table" then
+			for k, v in pairs(decoded) do
+				if Config[k] ~= nil and type(v) == type(Config[k]) then
+					Config[k] = v
+				end
+			end
+			return true
+		end
 	end
 	return false
 end
@@ -125,6 +151,7 @@ local function CopyToClipboardSafe(text)
 end
 
 local function ApplySignatureAsset(assetStr)
+	if typeof(assetStr) ~= "string" or assetStr == "" then return end
 	Config.SignatureAsset = assetStr; Theme.SignatureAsset = assetStr
 	if BGImage then BGImage.Image = assetStr end
 	if MiniSigImage then MiniSigImage.Image = assetStr end
@@ -146,48 +173,57 @@ end
 
 -- 1. KÜÇÜK MENÜ (ATATÜRK İMZASI)
 local ToggleBtn = Instance.new("TextButton"); ToggleBtn.Name = "ToggleBtn"; ToggleBtn.Parent = ScreenGui
-ToggleBtn.Position = UDim2.new(0.02, 0, 0.22, 0); ToggleBtn.Size = UDim2.new(0, 112, 0, 48)
-ToggleBtn.Font = Enum.Font.GothamBold; ToggleBtn.Text = "MEGA v6"; ToggleBtn.TextSize = 12
-ToggleBtn.Active = true; ToggleBtn.Draggable = true; ToggleBtn.ClipsDescendants = true
+ToggleBtn.Position = UDim2.new(0.03, 0, 0.45, 0); ToggleBtn.Size = UDim2.new(0, 114, 0, 48)
+ToggleBtn.Font = Enum.Font.GothamBold; ToggleBtn.Text = "MEGA v6.1"; ToggleBtn.TextSize = 12
+ToggleBtn.Active = true; ToggleBtn.Draggable = true; ToggleBtn.ClipsDescendants = true; ToggleBtn.ZIndex = 110
 AddCorner(ToggleBtn, 10); AddStroke(ToggleBtn, Theme.Accent, 1.2, 0.25)
 table.insert(ThemedHeaders, ToggleBtn); table.insert(ThemedAccents, ToggleBtn)
 
 MiniSigImage = Instance.new("ImageLabel"); MiniSigImage.Name = "MiniSignature"; MiniSigImage.Parent = ToggleBtn
 MiniSigImage.Size = UDim2.new(1, -6, 1, -6); MiniSigImage.Position = UDim2.new(0, 3, 0, 3); MiniSigImage.BackgroundTransparency = 1
-MiniSigImage.Image = Theme.SignatureAsset; MiniSigImage.ImageTransparency = 0.65; MiniSigImage.ScaleType = Enum.ScaleType.Fit; MiniSigImage.ZIndex = ToggleBtn.ZIndex - 1
+MiniSigImage.Image = Theme.SignatureAsset; MiniSigImage.ImageTransparency = 0.65; MiniSigImage.ScaleType = Enum.ScaleType.Fit; MiniSigImage.ZIndex = 109
 
 -- 2. ANA PENCERE
 local MainFrame = Instance.new("Frame"); MainFrame.Name = "MainFrame"; MainFrame.Parent = ScreenGui
-MainFrame.Position = UDim2.new(0.5, -255, 0.5, -205); MainFrame.Size = UDim2.new(0, 510, 0, 410)
-MainFrame.Active = true; MainFrame.Draggable = true; MainFrame.ClipsDescendants = true
+MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+MainFrame.Size = UDim2.new(0.78, 0, 0.78, 0)
+local sizeClamp = Instance.new("UISizeConstraint"); sizeClamp.MinSize = Vector2.new(360, 260); sizeClamp.MaxSize = Vector2.new(560, 430); sizeClamp.Parent = MainFrame
+MainFrame.Active = true; MainFrame.Draggable = true; MainFrame.ClipsDescendants = true; MainFrame.Visible = true; MainFrame.ZIndex = 20
 AddCorner(MainFrame, 12); AddStroke(MainFrame, Theme.Accent, 1.2, 0.45); table.insert(ThemedFrames, MainFrame)
 
 BGImage = Instance.new("ImageLabel"); BGImage.Name = "BGSignature"; BGImage.Parent = MainFrame; BGImage.Size = UDim2.new(1, 0, 1, 0)
-BGImage.BackgroundTransparency = 1; BGImage.Image = Theme.SignatureAsset; BGImage.ImageTransparency = Config.BGTransparency / 100; BGImage.ScaleType = Enum.ScaleType.Crop; BGImage.ZIndex = 0
+BGImage.BackgroundTransparency = 1; BGImage.Image = Theme.SignatureAsset; BGImage.ImageTransparency = Config.BGTransparency / 100; BGImage.ScaleType = Enum.ScaleType.Crop; BGImage.ZIndex = 21
 
 WatermarkSigLabel = Instance.new("TextLabel"); WatermarkSigLabel.Parent = MainFrame; WatermarkSigLabel.AnchorPoint = Vector2.new(1, 1)
 WatermarkSigLabel.Position = UDim2.new(1, -14, 1, -8); WatermarkSigLabel.Size = UDim2.new(0, 220, 0, 28); WatermarkSigLabel.BackgroundTransparency = 1
-WatermarkSigLabel.Text = "K. Atatürk  •  193∞"; WatermarkSigLabel.Font = Enum.Font.GothamBold Italic; WatermarkSigLabel.TextSize = 15; WatermarkSigLabel.TextTransparency = 0.55; WatermarkSigLabel.TextXAlignment = Enum.TextXAlignment.Right; WatermarkSigLabel.ZIndex = 2
+WatermarkSigLabel.Text = "K. Atatürk  •  193∞"; WatermarkSigLabel.Font = Enum.Font.GothamBold Italic; WatermarkSigLabel.TextSize = 15; WatermarkSigLabel.TextTransparency = 0.55; WatermarkSigLabel.TextXAlignment = Enum.TextXAlignment.Right; WatermarkSigLabel.ZIndex = 23
 table.insert(ThemedAccents, WatermarkSigLabel)
 
 BGOverlay = Instance.new("Frame"); BGOverlay.Name = "BGOverlay"; BGOverlay.Parent = MainFrame; BGOverlay.Size = UDim2.new(1, 0, 1, 0)
-BGOverlay.BackgroundTransparency = Config.OverlayTransparency / 100; BGOverlay.BorderSizePixel = 0; BGOverlay.ZIndex = 1
+BGOverlay.BackgroundTransparency = Config.OverlayTransparency / 100; BGOverlay.BorderSizePixel = 0; BGOverlay.ZIndex = 22
 
-local Header = Instance.new("Frame"); Header.Parent = MainFrame; Header.Size = UDim2.new(1, 0, 0, 42); Header.BorderSizePixel = 0; Header.ZIndex = 3; AddCorner(Header, 12); table.insert(ThemedHeaders, Header)
-local HeaderFiller = Instance.new("Frame"); HeaderFiller.Parent = Header; HeaderFiller.Position = UDim2.new(0, 0, 0.5, 0); HeaderFiller.Size = UDim2.new(1, 0, 0.5, 0); HeaderFiller.BorderSizePixel = 0; HeaderFiller.ZIndex = 3; table.insert(ThemedHeaders, HeaderFiller)
-local HeaderTitle = Instance.new("TextLabel"); HeaderTitle.Parent = Header; HeaderTitle.Size = UDim2.new(1, -155, 1, 0); HeaderTitle.Position = UDim2.new(0, 14, 0, 0); HeaderTitle.BackgroundTransparency = 1; HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v6"; HeaderTitle.Font = Enum.Font.GothamBold; HeaderTitle.TextSize = 14; HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left; HeaderTitle.ZIndex = 4; table.insert(ThemedAccents, HeaderTitle)
-local StatusPill = Instance.new("TextLabel"); StatusPill.Parent = Header; StatusPill.Size = UDim2.new(0, 96, 0, 22); StatusPill.Position = UDim2.new(1, -138, 0.5, -11); StatusPill.BackgroundTransparency = 1; StatusPill.Text = "60 FPS | 0ms"; StatusPill.Font = Enum.Font.GothamSemibold; StatusPill.TextSize = 11; StatusPill.ZIndex = 4; table.insert(ThemedAccents, StatusPill)
-local CloseBtn = Instance.new("TextButton"); CloseBtn.Parent = Header; CloseBtn.Size = UDim2.new(0, 28, 0, 28); CloseBtn.Position = UDim2.new(1, -36, 0.5, -14); CloseBtn.Text = "×"; CloseBtn.Font = Enum.Font.GothamBold; CloseBtn.TextSize = 18; CloseBtn.BorderSizePixel = 0; CloseBtn.ZIndex = 4; AddCorner(CloseBtn, 7); table.insert(ThemedButtons, CloseBtn)
+local Header = Instance.new("Frame"); Header.Parent = MainFrame; Header.Size = UDim2.new(1, 0, 0, 42); Header.BorderSizePixel = 0; Header.ZIndex = 24; AddCorner(Header, 12); table.insert(ThemedHeaders, Header)
+local HeaderFiller = Instance.new("Frame"); HeaderFiller.Parent = Header; HeaderFiller.Position = UDim2.new(0, 0, 0.5, 0); HeaderFiller.Size = UDim2.new(1, 0, 0.5, 0); HeaderFiller.BorderSizePixel = 0; HeaderFiller.ZIndex = 24; table.insert(ThemedHeaders, HeaderFiller)
+local HeaderTitle = Instance.new("TextLabel"); HeaderTitle.Parent = Header; HeaderTitle.Size = UDim2.new(1, -155, 1, 0); HeaderTitle.Position = UDim2.new(0, 14, 0, 0); HeaderTitle.BackgroundTransparency = 1; HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v6.1"; HeaderTitle.Font = Enum.Font.GothamBold; HeaderTitle.TextSize = 13; HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left; HeaderTitle.ZIndex = 25; table.insert(ThemedAccents, HeaderTitle)
+local StatusPill = Instance.new("TextLabel"); StatusPill.Parent = Header; StatusPill.Size = UDim2.new(0, 96, 0, 22); StatusPill.Position = UDim2.new(1, -138, 0.5, -11); StatusPill.BackgroundTransparency = 1; StatusPill.Text = "60 FPS | 0ms"; StatusPill.Font = Enum.Font.GothamSemibold; StatusPill.TextSize = 11; StatusPill.ZIndex = 25; table.insert(ThemedAccents, StatusPill)
+local CloseBtn = Instance.new("TextButton"); CloseBtn.Parent = Header; CloseBtn.Size = UDim2.new(0, 28, 0, 28); CloseBtn.Position = UDim2.new(1, -36, 0.5, -14); CloseBtn.Text = "×"; CloseBtn.Font = Enum.Font.GothamBold; CloseBtn.TextSize = 18; CloseBtn.BorderSizePixel = 0; CloseBtn.ZIndex = 26; AddCorner(CloseBtn, 7); table.insert(ThemedButtons, CloseBtn)
 CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false end)
-ToggleBtn.MouseButton1Click:Connect(function() MainFrame.Visible = not MainFrame.Visible end)
+ToggleBtn.MouseButton1Click:Connect(function()
+	MainFrame.Visible = not MainFrame.Visible
+	if MainFrame.Visible then
+		MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+		MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+	end
+end)
 
 -- 3. SEKMELER
-local TabBar = Instance.new("Frame"); TabBar.Parent = MainFrame; TabBar.BackgroundTransparency = 0.18; TabBar.BorderSizePixel = 0; TabBar.Position = UDim2.new(0, 8, 0, 50); TabBar.Size = UDim2.new(0, 130, 1, -58); TabBar.ZIndex = 3; AddCorner(TabBar, 10); table.insert(ThemedHeaders, TabBar)
-local TabScroll = Instance.new("ScrollingFrame"); TabScroll.Parent = TabBar; TabScroll.Size = UDim2.new(1, 0, 1, 0); TabScroll.BackgroundTransparency = 1; TabScroll.BorderSizePixel = 0; TabScroll.CanvasSize = UDim2.new(0, 0, 0, 0); TabScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y; TabScroll.ScrollBarThickness = 2; TabScroll.ZIndex = 4
+local TabBar = Instance.new("Frame"); TabBar.Parent = MainFrame; TabBar.BackgroundTransparency = 0.18; TabBar.BorderSizePixel = 0; TabBar.Position = UDim2.new(0, 8, 0, 50); TabBar.Size = UDim2.new(0, 122, 1, -58); TabBar.ZIndex = 24; AddCorner(TabBar, 10); table.insert(ThemedHeaders, TabBar)
+local TabScroll = Instance.new("ScrollingFrame"); TabScroll.Parent = TabBar; TabScroll.Size = UDim2.new(1, 0, 1, 0); TabScroll.BackgroundTransparency = 1; TabScroll.BorderSizePixel = 0; TabScroll.CanvasSize = UDim2.new(0, 0, 0, 0); TabScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y; TabScroll.ScrollBarThickness = 2; TabScroll.ZIndex = 25
 local TabLayout = Instance.new("UIListLayout"); TabLayout.Parent = TabScroll; TabLayout.Padding = UDim.new(0, 5)
 local TabPad = Instance.new("UIPadding"); TabPad.Parent = TabScroll; TabPad.PaddingTop = UDim.new(0, 6); TabPad.PaddingBottom = UDim.new(0, 6); TabPad.PaddingLeft = UDim.new(0, 6); TabPad.PaddingRight = UDim.new(0, 6)
 
-local ContentArea = Instance.new("Frame"); ContentArea.Parent = MainFrame; ContentArea.BackgroundTransparency = 0.25; ContentArea.BorderSizePixel = 0; ContentArea.Position = UDim2.new(0, 146, 0, 50); ContentArea.Size = UDim2.new(1, -154, 1, -58); ContentArea.ZIndex = 3; AddCorner(ContentArea, 10); table.insert(ThemedFrames, ContentArea)
+local ContentArea = Instance.new("Frame"); ContentArea.Parent = MainFrame; ContentArea.BackgroundTransparency = 0.25; ContentArea.BorderSizePixel = 0; ContentArea.Position = UDim2.new(0, 138, 0, 50); ContentArea.Size = UDim2.new(1, -146, 1, -58); ContentArea.ZIndex = 24; AddCorner(ContentArea, 10); table.insert(ThemedFrames, ContentArea)
 
 local Tabs, ActiveTabBtn = {}, nil
 local function RefreshTabHighlight()
@@ -210,8 +246,8 @@ local function ApplyTheme()
 end
 
 local function CreateTab(name)
-	local TabBtn = Instance.new("TextButton"); TabBtn.Parent = TabScroll; TabBtn.Size = UDim2.new(1, 0, 0, 32); TabBtn.BorderSizePixel = 0; TabBtn.Text = name; TabBtn.Font = Enum.Font.GothamSemibold; TabBtn.TextSize = 11; TabBtn.ZIndex = 5; AddCorner(TabBtn, 7)
-	local Container = Instance.new("ScrollingFrame"); Container.Parent = ContentArea; Container.Size = UDim2.new(1, 0, 1, 0); Container.BackgroundTransparency = 1; Container.BorderSizePixel = 0; Container.Visible = false; Container.CanvasSize = UDim2.new(0, 0, 0, 0); Container.AutomaticCanvasSize = Enum.AutomaticSize.Y; Container.ScrollBarThickness = 4; Container.ZIndex = 4
+	local TabBtn = Instance.new("TextButton"); TabBtn.Parent = TabScroll; TabBtn.Size = UDim2.new(1, 0, 0, 32); TabBtn.BorderSizePixel = 0; TabBtn.Text = name; TabBtn.Font = Enum.Font.GothamSemibold; TabBtn.TextSize = 11; TabBtn.ZIndex = 26; AddCorner(TabBtn, 7)
+	local Container = Instance.new("ScrollingFrame"); Container.Parent = ContentArea; Container.Size = UDim2.new(1, 0, 1, 0); Container.BackgroundTransparency = 1; Container.BorderSizePixel = 0; Container.Visible = false; Container.CanvasSize = UDim2.new(0, 0, 0, 0); Container.AutomaticCanvasSize = Enum.AutomaticSize.Y; Container.ScrollBarThickness = 4; Container.ZIndex = 25
 	local UIList = Instance.new("UIListLayout"); UIList.Parent = Container; UIList.Padding = UDim.new(0, 6); UIList.SortOrder = Enum.SortOrder.LayoutOrder
 	local Pad = Instance.new("UIPadding"); Pad.Parent = Container; Pad.PaddingTop = UDim.new(0, 8); Pad.PaddingBottom = UDim.new(0, 8); Pad.PaddingLeft = UDim.new(0, 8); Pad.PaddingRight = UDim.new(0, 8)
 	TabBtn.MouseButton1Click:Connect(function() ActiveTabBtn = TabBtn; RefreshTabHighlight() end)
@@ -221,7 +257,7 @@ local function CreateTab(name)
 end
 
 local function CreateButton(parent, text, callback)
-	local btn = Instance.new("TextButton"); btn.Parent = parent; btn.Size = UDim2.new(1, 0, 0, 31); btn.BackgroundTransparency = 0.12; btn.BorderSizePixel = 0; btn.Text = text; btn.Font = Enum.Font.GothamSemibold; btn.TextSize = 11; btn.ZIndex = 5; AddCorner(btn, 7); AddStroke(btn, Theme.Accent, 1, 0.78); table.insert(ThemedButtons, btn)
+	local btn = Instance.new("TextButton"); btn.Parent = parent; btn.Size = UDim2.new(1, 0, 0, 31); btn.BackgroundTransparency = 0.12; btn.BorderSizePixel = 0; btn.Text = text; btn.Font = Enum.Font.GothamSemibold; btn.TextSize = 11; btn.ZIndex = 26; AddCorner(btn, 7); AddStroke(btn, Theme.Accent, 1, 0.78); table.insert(ThemedButtons, btn)
 	btn.MouseEnter:Connect(function() btn.BackgroundColor3 = Theme.Hover end)
 	btn.MouseLeave:Connect(function() btn.BackgroundColor3 = Theme.Btn end)
 	btn.MouseButton1Click:Connect(callback)
@@ -229,14 +265,14 @@ local function CreateButton(parent, text, callback)
 end
 
 local function CreateInfoLabel(parent, text, height)
-	local lbl = Instance.new("TextLabel"); lbl.Parent = parent; lbl.Size = UDim2.new(1, 0, 0, height or 24); lbl.BackgroundTransparency = 1; lbl.Text = text; lbl.TextColor3 = Theme.Muted; lbl.Font = Enum.Font.Gotham; lbl.TextSize = 11; lbl.TextWrapped = true; lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.ZIndex = 5; return lbl
+	local lbl = Instance.new("TextLabel"); lbl.Parent = parent; lbl.Size = UDim2.new(1, 0, 0, height or 24); lbl.BackgroundTransparency = 1; lbl.Text = text; lbl.TextColor3 = Theme.Muted; lbl.Font = Enum.Font.Gotham; lbl.TextSize = 11; lbl.TextWrapped = true; lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.ZIndex = 26; return lbl
 end
 
 local function CreateSlider(parent, labelText, minVal, maxVal, defaultVal, onChanged)
-	local frame = Instance.new("Frame"); frame.Parent = parent; frame.Size = UDim2.new(1, 0, 0, 42); frame.BackgroundTransparency = 0.2; frame.BorderSizePixel = 0; frame.ZIndex = 5; AddCorner(frame, 7); table.insert(ThemedHeaders, frame)
-	local lbl = Instance.new("TextLabel"); lbl.Parent = frame; lbl.Size = UDim2.new(1, -16, 0, 18); lbl.Position = UDim2.new(0, 8, 0, 2); lbl.BackgroundTransparency = 1; lbl.Text = labelText .. ": " .. tostring(defaultVal); lbl.Font = Enum.Font.GothamSemibold; lbl.TextSize = 11; lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.ZIndex = 6; table.insert(ThemedAccents, lbl)
-	local bar = Instance.new("Frame"); bar.Parent = frame; bar.Size = UDim2.new(1, -16, 0, 8); bar.Position = UDim2.new(0, 8, 0, 25); bar.BorderSizePixel = 0; bar.ZIndex = 6; AddCorner(bar, 4); table.insert(ThemedButtons, bar)
-	local fill = Instance.new("Frame"); fill.Parent = bar; local initRatio = math.clamp((defaultVal - minVal) / (maxVal - minVal), 0, 1); fill.Size = UDim2.new(initRatio, 0, 1, 0); fill.BorderSizePixel = 0; fill.ZIndex = 7; AddCorner(fill, 4); fill.BackgroundColor3 = Theme.Accent; table.insert(ThemedAccents, fill)
+	local frame = Instance.new("Frame"); frame.Parent = parent; frame.Size = UDim2.new(1, 0, 0, 42); frame.BackgroundTransparency = 0.2; frame.BorderSizePixel = 0; frame.ZIndex = 26; AddCorner(frame, 7); table.insert(ThemedHeaders, frame)
+	local lbl = Instance.new("TextLabel"); lbl.Parent = frame; lbl.Size = UDim2.new(1, -16, 0, 18); lbl.Position = UDim2.new(0, 8, 0, 2); lbl.BackgroundTransparency = 1; lbl.Text = labelText .. ": " .. tostring(defaultVal); lbl.Font = Enum.Font.GothamSemibold; lbl.TextSize = 11; lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.ZIndex = 27; table.insert(ThemedAccents, lbl)
+	local bar = Instance.new("Frame"); bar.Parent = frame; bar.Size = UDim2.new(1, -16, 0, 8); bar.Position = UDim2.new(0, 8, 0, 25); bar.BorderSizePixel = 0; bar.ZIndex = 27; AddCorner(bar, 4); table.insert(ThemedButtons, bar)
+	local fill = Instance.new("Frame"); fill.Parent = bar; local initRatio = math.clamp((defaultVal - minVal) / (maxVal - minVal), 0, 1); fill.Size = UDim2.new(initRatio, 0, 1, 0); fill.BorderSizePixel = 0; fill.ZIndex = 28; AddCorner(fill, 4); fill.BackgroundColor3 = Theme.Accent; table.insert(ThemedAccents, fill)
 	local dragging = false
 	local function updateFromX(x)
 		local ratio = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
@@ -270,9 +306,9 @@ local function TryFireRemote(name)
 end
 
 -- ==================== 0. OYUNCU SEÇ ====================
-local SelectedLabel = Instance.new("TextLabel"); SelectedLabel.Parent = TargetTab; SelectedLabel.Size = UDim2.new(1, 0, 0, 26); SelectedLabel.BackgroundTransparency = 0.2; SelectedLabel.BorderSizePixel = 0; SelectedLabel.Text = "  Seçilen Oyuncu: Yok"; SelectedLabel.Font = Enum.Font.GothamBold; SelectedLabel.TextSize = 12; SelectedLabel.TextXAlignment = Enum.TextXAlignment.Left; SelectedLabel.ZIndex = 5; AddCorner(SelectedLabel, 7); table.insert(ThemedHeaders, SelectedLabel); table.insert(ThemedAccents, SelectedLabel)
-local SearchBox = Instance.new("TextBox"); SearchBox.Parent = TargetTab; SearchBox.Size = UDim2.new(1, 0, 0, 28); SearchBox.BackgroundTransparency = 0.15; SearchBox.BorderSizePixel = 0; SearchBox.PlaceholderText = "Oyuncu ara..."; SearchBox.Text = ""; SearchBox.TextColor3 = Theme.Text; SearchBox.PlaceholderColor3 = Theme.Muted; SearchBox.Font = Enum.Font.Gotham; SearchBox.TextSize = 11; SearchBox.ClearTextOnFocus = false; SearchBox.ZIndex = 5; AddCorner(SearchBox, 7); table.insert(ThemedHeaders, SearchBox)
-local PlayersScroll = Instance.new("ScrollingFrame"); PlayersScroll.Parent = TargetTab; PlayersScroll.Size = UDim2.new(1, 0, 0, 165); PlayersScroll.BackgroundTransparency = 0.25; PlayersScroll.BorderSizePixel = 0; PlayersScroll.CanvasSize = UDim2.new(0, 0, 0, 0); PlayersScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y; PlayersScroll.ScrollBarThickness = 3; PlayersScroll.ZIndex = 5; AddCorner(PlayersScroll, 8); table.insert(ThemedHeaders, PlayersScroll)
+local SelectedLabel = Instance.new("TextLabel"); SelectedLabel.Parent = TargetTab; SelectedLabel.Size = UDim2.new(1, 0, 0, 26); SelectedLabel.BackgroundTransparency = 0.2; SelectedLabel.BorderSizePixel = 0; SelectedLabel.Text = "  Seçilen Oyuncu: Yok"; SelectedLabel.Font = Enum.Font.GothamBold; SelectedLabel.TextSize = 12; SelectedLabel.TextXAlignment = Enum.TextXAlignment.Left; SelectedLabel.ZIndex = 26; AddCorner(SelectedLabel, 7); table.insert(ThemedHeaders, SelectedLabel); table.insert(ThemedAccents, SelectedLabel)
+local SearchBox = Instance.new("TextBox"); SearchBox.Parent = TargetTab; SearchBox.Size = UDim2.new(1, 0, 0, 28); SearchBox.BackgroundTransparency = 0.15; SearchBox.BorderSizePixel = 0; SearchBox.PlaceholderText = "Oyuncu ara..."; SearchBox.Text = ""; SearchBox.TextColor3 = Theme.Text; SearchBox.PlaceholderColor3 = Theme.Muted; SearchBox.Font = Enum.Font.Gotham; SearchBox.TextSize = 11; SearchBox.ClearTextOnFocus = false; SearchBox.ZIndex = 26; AddCorner(SearchBox, 7); table.insert(ThemedHeaders, SearchBox)
+local PlayersScroll = Instance.new("ScrollingFrame"); PlayersScroll.Parent = TargetTab; PlayersScroll.Size = UDim2.new(1, 0, 0, 165); PlayersScroll.BackgroundTransparency = 0.25; PlayersScroll.BorderSizePixel = 0; PlayersScroll.CanvasSize = UDim2.new(0, 0, 0, 0); PlayersScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y; PlayersScroll.ScrollBarThickness = 3; PlayersScroll.ZIndex = 26; AddCorner(PlayersScroll, 8); table.insert(ThemedHeaders, PlayersScroll)
 local PList = Instance.new("UIListLayout"); PList.Parent = PlayersScroll; PList.Padding = UDim.new(0, 4)
 local PPad = Instance.new("UIPadding"); PPad.Parent = PlayersScroll; PPad.PaddingTop = UDim.new(0, 6); PPad.PaddingBottom = UDim.new(0, 6); PPad.PaddingLeft = UDim.new(0, 6); PPad.PaddingRight = UDim.new(0, 6)
 
@@ -289,7 +325,7 @@ local function RefreshPlayerList()
 				local myH, tH = GetHRP(LocalPlayer), GetHRP(plr)
 				if myH and tH then distTxt = " [" .. tostring(math.floor((myH.Position - tH.Position).Magnitude)) .. "m]" end
 				pBtn.Text = (isSel and "✓ " or "") .. plr.DisplayName .. " (@" .. plr.Name .. ")" .. distTxt
-				pBtn.TextColor3 = isSel and Theme.Header or Theme.Text; pBtn.Font = Enum.Font.GothamSemibold; pBtn.TextSize = 11; pBtn.TextTruncate = Enum.TextTruncate.AtEnd; pBtn.ZIndex = 6; AddCorner(pBtn, 6)
+				pBtn.TextColor3 = isSel and Theme.Header or Theme.Text; pBtn.Font = Enum.Font.GothamSemibold; pBtn.TextSize = 11; pBtn.TextTruncate = Enum.TextTruncate.AtEnd; pBtn.ZIndex = 27; AddCorner(pBtn, 6)
 				pBtn.MouseButton1Click:Connect(function() SelectedTarget = plr; SelectedLabel.Text = "  Seçilen Oyuncu: " .. plr.Name; RefreshPlayerList(); Notify("Hedef: " .. plr.Name) end)
 			end
 		end
@@ -568,11 +604,11 @@ end)
 
 -- ==================== 6. TEMA & İMZA ====================
 CreateInfoLabel(ThemeTab, "Yerel resim (örn: ataturk_imza.png):", 22)
-local FileBox = Instance.new("TextBox"); FileBox.Parent = ThemeTab; FileBox.Size = UDim2.new(1, 0, 0, 28); FileBox.BackgroundTransparency = 0.15; FileBox.BorderSizePixel = 0; FileBox.Text = tostring(Config.LocalFileName); FileBox.TextColor3 = Theme.Text; FileBox.Font = Enum.Font.Gotham; FileBox.TextSize = 11; FileBox.ClearTextOnFocus = false; FileBox.ZIndex = 5; AddCorner(FileBox, 7); table.insert(ThemedHeaders, FileBox)
+local FileBox = Instance.new("TextBox"); FileBox.Parent = ThemeTab; FileBox.Size = UDim2.new(1, 0, 0, 28); FileBox.BackgroundTransparency = 0.15; FileBox.BorderSizePixel = 0; FileBox.Text = tostring(Config.LocalFileName); FileBox.TextColor3 = Theme.Text; FileBox.Font = Enum.Font.Gotham; FileBox.TextSize = 11; FileBox.ClearTextOnFocus = false; FileBox.ZIndex = 26; AddCorner(FileBox, 7); table.insert(ThemedHeaders, FileBox)
 CreateButton(ThemeTab, "Yerel Dosyadan Arka Plan Yükle", function() local _, msg = TryLoadLocalSignature(FileBox.Text); Notify(msg) end)
 
 CreateInfoLabel(ThemeTab, "Alternatif: Roblox Asset ID gir:", 20)
-local SigBox = Instance.new("TextBox"); SigBox.Parent = ThemeTab; SigBox.Size = UDim2.new(1, 0, 0, 28); SigBox.BackgroundTransparency = 0.15; SigBox.BorderSizePixel = 0; SigBox.Text = tostring(Config.SignatureAsset); SigBox.TextColor3 = Theme.Text; SigBox.Font = Enum.Font.Gotham; SigBox.TextSize = 11; SigBox.ClearTextOnFocus = false; SigBox.ZIndex = 5; AddCorner(SigBox, 7); table.insert(ThemedHeaders, SigBox)
+local SigBox = Instance.new("TextBox"); SigBox.Parent = ThemeTab; SigBox.Size = UDim2.new(1, 0, 0, 28); SigBox.BackgroundTransparency = 0.15; SigBox.BorderSizePixel = 0; SigBox.Text = tostring(Config.SignatureAsset); SigBox.TextColor3 = Theme.Text; SigBox.Font = Enum.Font.Gotham; SigBox.TextSize = 11; SigBox.ClearTextOnFocus = false; SigBox.ZIndex = 26; AddCorner(SigBox, 7); table.insert(ThemedHeaders, SigBox)
 CreateButton(ThemeTab, "İmza ID Uygula", function()
 	local raw = string.gsub(SigBox.Text, "^%s*(.-)%s*$", "%1")
 	local asset = string.match(raw, "^rbxassetid://") and raw or ("rbxassetid://" .. tostring(string.match(raw, "%d+") or ""))
@@ -599,7 +635,7 @@ CreateSlider(ThemeTab, "Karartma Katmanı (%)", 0, 100, Config.OverlayTransparen
 -- ==================== 7. AYARLAR ====================
 CreateButton(ConfigTab, "Ayarları Kaydet (JSON)", SaveConfig)
 CreateButton(ConfigTab, "Ayarları Yükle (JSON)", function()
-	if LoadConfig() then
+	if pcall(LoadConfig) then
 		ApplyPaletteByIndex(Config.PaletteIndex); syncCustomAccent()
 		if not select(1, TryLoadLocalSignature(Config.LocalFileName)) then ApplySignatureAsset(Config.SignatureAsset) end
 		SigBox.Text = Config.SignatureAsset; FileBox.Text = Config.LocalFileName; workspace.Gravity = Config.Gravity; workspace.CurrentCamera.FieldOfView = Config.FOV
@@ -610,10 +646,10 @@ end)
 local KBBtn = CreateButton(ConfigTab, "Kısayol Tuşları: " .. (Config.KeybindsEnabled and "AÇIK" or "KAPALI"), function() Config.KeybindsEnabled = not Config.KeybindsEnabled; KBBtn.Text = "Kısayol Tuşları: " .. (Config.KeybindsEnabled and "AÇIK" or "KAPALI") end)
 
 -- ==================== 8. HAKKIMDA ====================
-local AboutCard = Instance.new("Frame"); AboutCard.Parent = AboutTab; AboutCard.Size = UDim2.new(1, 0, 0, 150); AboutCard.BackgroundTransparency = 0.2; AboutCard.BorderSizePixel = 0; AboutCard.ZIndex = 5; AddCorner(AboutCard, 10); table.insert(ThemedHeaders, AboutCard)
+local AboutCard = Instance.new("Frame"); AboutCard.Parent = AboutTab; AboutCard.Size = UDim2.new(1, 0, 0, 150); AboutCard.BackgroundTransparency = 0.2; AboutCard.BorderSizePixel = 0; AboutCard.ZIndex = 26; AddCorner(AboutCard, 10); table.insert(ThemedHeaders, AboutCard)
 local AboutLayout = Instance.new("UIListLayout"); AboutLayout.Parent = AboutCard; AboutLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center; AboutLayout.Padding = UDim.new(0, 10)
 local AboutPad = Instance.new("UIPadding"); AboutPad.Parent = AboutCard; AboutPad.PaddingTop = UDim.new(0, 14); AboutPad.PaddingBottom = UDim.new(0, 12); AboutPad.PaddingLeft = UDim.new(0, 12); AboutPad.PaddingRight = UDim.new(0, 12)
-local AboutLabel = Instance.new("TextLabel"); AboutLabel.Parent = AboutCard; AboutLabel.Size = UDim2.new(1, 0, 0, 22); AboutLabel.BackgroundTransparency = 1; AboutLabel.Text = "Roblox: AMATOR_TURK  |  1903"; AboutLabel.Font = Enum.Font.GothamBold; AboutLabel.TextSize = 14; AboutLabel.ZIndex = 6; table.insert(ThemedAccents, AboutLabel)
+local AboutLabel = Instance.new("TextLabel"); AboutLabel.Parent = AboutCard; AboutLabel.Size = UDim2.new(1, 0, 0, 22); AboutLabel.BackgroundTransparency = 1; AboutLabel.Text = "Roblox: AMATOR_TURK  |  1903"; AboutLabel.Font = Enum.Font.GothamBold; AboutLabel.TextSize = 14; AboutLabel.ZIndex = 27; table.insert(ThemedAccents, AboutLabel)
 CreateButton(AboutCard, "Instagram: @utku.ss (Kopyala)", function() Notify(CopyToClipboardSafe("https://instagram.com/utku.ss") and "Instagram linki kopyalandı!" or "Pano desteklenmiyor") end)
 
 -- FPS & Ping
@@ -636,7 +672,12 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
-LoadConfig(); ApplyPaletteByIndex(Config.PaletteIndex); syncCustomAccent()
-if not select(1, TryLoadLocalSignature(Config.LocalFileName)) then ApplySignatureAsset(Config.SignatureAsset) end
+pcall(LoadConfig)
+pcall(function()
+	ApplyPaletteByIndex(Config.PaletteIndex)
+	syncCustomAccent()
+	if not select(1, TryLoadLocalSignature(Config.LocalFileName)) then ApplySignatureAsset(Config.SignatureAsset) end
+end)
 SigBox.Text = Config.SignatureAsset; FileBox.Text = Config.LocalFileName; workspace.CurrentCamera.FieldOfView = Config.FOV
-Notify("Utku Mega Hub v6 hazır!")
+MainFrame.Visible = true
+Notify("Utku Mega Hub v6.1 hazır!")
