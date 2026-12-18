@@ -1,7 +1,13 @@
 -- Roblox Hizmetleri
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TeleportService = game:GetService("TeleportService")
+local Lighting = game:GetService("Lighting")
+local HttpService = game:GetService("HttpService")
+local TweenService = game:GetService("TweenService")
+
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
@@ -21,275 +27,378 @@ ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 
--- Renk Paleti (Gri & Bej - Utku Özel Tasarım)
-local BG_COLOR = Color3.fromRGB(36, 36, 38)
-local HEADER_COLOR = Color3.fromRGB(24, 24, 26)
-local BEIGE_ACCENT = Color3.fromRGB(212, 194, 158)
-local BEIGE_SOFT = Color3.fromRGB(165, 148, 118)
-local BTN_COLOR = Color3.fromRGB(50, 50, 54)
-local BTN_HOVER = Color3.fromRGB(64, 64, 69)
-local TEXT_COLOR = Color3.fromRGB(245, 240, 232)
-local MUTED_TEXT = Color3.fromRGB(175, 170, 160)
-local BG_IMAGE_ASSET = "rbxassetid://18130106154"
+-- Tema Paletleri
+local Palettes = {
+	{
+		Name = "Bej & Gri",
+		BG = Color3.fromRGB(36, 36, 38),
+		Header = Color3.fromRGB(24, 24, 26),
+		Accent = Color3.fromRGB(212, 194, 158),
+		Soft = Color3.fromRGB(165, 148, 118),
+		Btn = Color3.fromRGB(50, 50, 54),
+		Hover = Color3.fromRGB(64, 64, 69),
+		Text = Color3.fromRGB(245, 240, 232),
+	},
+	{
+		Name = "Kartal 1903",
+		BG = Color3.fromRGB(20, 20, 22),
+		Header = Color3.fromRGB(12, 12, 14),
+		Accent = Color3.fromRGB(235, 235, 240),
+		Soft = Color3.fromRGB(120, 120, 128),
+		Btn = Color3.fromRGB(38, 38, 42),
+		Hover = Color3.fromRGB(56, 56, 62),
+		Text = Color3.fromRGB(250, 250, 250),
+	},
+	{
+		Name = "Gece Gece",
+		BG = Color3.fromRGB(24, 28, 38),
+		Header = Color3.fromRGB(15, 18, 26),
+		Accent = Color3.fromRGB(130, 190, 255),
+		Soft = Color3.fromRGB(85, 125, 175),
+		Btn = Color3.fromRGB(36, 43, 58),
+		Hover = Color3.fromRGB(48, 58, 78),
+		Text = Color3.fromRGB(232, 240, 252),
+	},
+	{
+		Name = "Zümrüt",
+		BG = Color3.fromRGB(22, 34, 30),
+		Header = Color3.fromRGB(14, 22, 19),
+		Accent = Color3.fromRGB(120, 225, 180),
+		Soft = Color3.fromRGB(72, 145, 118),
+		Btn = Color3.fromRGB(34, 52, 46),
+		Hover = Color3.fromRGB(46, 70, 62),
+		Text = Color3.fromRGB(232, 248, 240),
+	},
+	{
+		Name = "Kızıl",
+		BG = Color3.fromRGB(38, 24, 26),
+		Header = Color3.fromRGB(24, 15, 16),
+		Accent = Color3.fromRGB(240, 120, 120),
+		Soft = Color3.fromRGB(155, 76, 76),
+		Btn = Color3.fromRGB(56, 36, 39),
+		Hover = Color3.fromRGB(74, 48, 52),
+		Text = Color3.fromRGB(250, 235, 236),
+	},
+}
+
+local Config = {
+	PaletteIndex = 1,
+	CustomAccent = {212, 194, 158},
+	BGTransparency = 78,
+	OverlayTransparency = 42,
+	WalkSpeed = 16,
+	JumpPower = 50,
+	FOV = 70,
+	LockMovement = false,
+	KeybindsEnabled = true,
+}
+
+local Theme = {
+	BG = Palettes[1].BG,
+	Header = Palettes[1].Header,
+	Accent = Palettes[1].Accent,
+	Soft = Palettes[1].Soft,
+	Btn = Palettes[1].Btn,
+	Hover = Palettes[1].Hover,
+	Text = Palettes[1].Text,
+	Muted = Color3.fromRGB(175, 170, 160),
+	BGImageAsset = "rbxassetid://18130106154",
+}
+
+local ThemedFrames, ThemedHeaders, ThemedButtons, ThemedAccents, ThemedStrokes = {}, {}, {}, {}, {}
+local BGImage, BGOverlay
 
 local function AddCorner(instance, radius)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
-	corner.Parent = instance
-	return corner
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = instance
+	return c
 end
 
 local function AddStroke(instance, color, thickness, transparency)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = thickness or 1
-	stroke.Transparency = transparency or 0.35
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = instance
-	return stroke
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thickness or 1
+	s.Transparency = transparency or 0.35
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = instance
+	table.insert(ThemedStrokes, s)
+	return s
 end
 
--- Ortak Pano Kopyalama Yardımcısı
-local function CopyToClipboardSafe(text)
-	if typeof(text) ~= "string" or text == "" then
+-- Toast Bildirim Sistemi
+local ToastHolder = Instance.new("Frame")
+ToastHolder.Name = "ToastHolder"
+ToastHolder.Parent = ScreenGui
+ToastHolder.AnchorPoint = Vector2.new(1, 1)
+ToastHolder.Position = UDim2.new(1, -16, 1, -16)
+ToastHolder.Size = UDim2.new(0, 260, 0, 180)
+ToastHolder.BackgroundTransparency = 1
+ToastHolder.ZIndex = 50
+
+local ToastLayout = Instance.new("UIListLayout")
+ToastLayout.Parent = ToastHolder
+ToastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+ToastLayout.Padding = UDim.new(0, 6)
+
+local function Notify(msg, duration)
+	duration = duration or 2.4
+	local card = Instance.new("TextLabel")
+	card.Parent = ToastHolder
+	card.Size = UDim2.new(1, 0, 0, 34)
+	card.BackgroundColor3 = Theme.Header
+	card.BackgroundTransparency = 0.12
+	card.Text = "  " .. tostring(msg)
+	card.TextColor3 = Theme.Accent
+	card.Font = Enum.Font.GothamSemibold
+	card.TextSize = 11
+	card.TextXAlignment = Enum.TextXAlignment.Left
+	card.TextTruncate = Enum.TextTruncate.AtEnd
+	card.ZIndex = 51
+	AddCorner(card, 8)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Theme.Accent
+	stroke.Thickness = 1
+	stroke.Transparency = 0.55
+	stroke.Parent = card
+
+	task.delay(duration, function()
+		if card and card.Parent then
+			local tw = TweenService:Create(card, TweenInfo.new(0.25), {BackgroundTransparency = 1, TextTransparency = 1})
+			tw:Play()
+			tw.Completed:Wait()
+			card:Destroy()
+		end
+	end)
+end
+
+-- Config Kayıt / Yükleme
+local CONFIG_FILE = "UtkuMegaHub_v3.json"
+
+local function SaveConfig()
+	if type(writefile) ~= "function" then
+		Notify("Executor writefile desteklemiyor")
 		return false
 	end
+	local ok = pcall(function()
+		writefile(CONFIG_FILE, HttpService:JSONEncode(Config))
+	end)
+	Notify(ok and "Ayarlar kaydedildi!" or "Kayıt başarısız")
+	return ok
+end
 
-	local candidates = {
-		setclipboard,
-		toclipboard,
-		set_clipboard,
-		syn and syn.write_clipboard,
-		Clipboard and Clipboard.set,
-	}
-
-	for _, fn in ipairs(candidates) do
-		if type(fn) == "function" then
-			local ok = pcall(function()
-				fn(text)
-			end)
-			if ok then
-				return true
+local function LoadConfig()
+	if type(isfile) ~= "function" or type(readfile) ~= "function" then
+		return false
+	end
+	local ok, raw = pcall(function()
+		if isfile(CONFIG_FILE) then return readfile(CONFIG_FILE) end
+	end)
+	if ok and type(raw) == "string" then
+		local decOk, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
+		if decOk and type(decoded) == "table" then
+			for k, v in pairs(decoded) do
+				Config[k] = v
 			end
+			return true
 		end
 	end
-
 	return false
 end
 
--- Pano çalışmazsa metni seçip kopyalamak için yedek modal pencere
-local function ShowCopyFallbackModal(titleText, contentText)
-	local oldModal = ScreenGui:FindFirstChild("CopyFallbackModal")
-	if oldModal then
-		oldModal:Destroy()
+-- Pano Yardımcısı
+local function CopyToClipboardSafe(text)
+	if typeof(text) ~= "string" or text == "" then return false end
+	local candidates = {setclipboard, toclipboard, set_clipboard, syn and syn.write_clipboard, Clipboard and Clipboard.set}
+	for _, fn in ipairs(candidates) do
+		if type(fn) == "function" and pcall(fn, text) then
+			return true
+		end
 	end
-
-	local modal = Instance.new("Frame")
-	modal.Name = "CopyFallbackModal"
-	modal.Parent = ScreenGui
-	modal.Size = UDim2.new(0, 360, 0, 220)
-	modal.Position = UDim2.new(0.5, -180, 0.5, -110)
-	modal.BackgroundColor3 = HEADER_COLOR
-	modal.BorderSizePixel = 0
-	modal.ZIndex = 20
-	AddCorner(modal, 10)
-	AddStroke(modal, BEIGE_ACCENT, 1.3, 0.25)
-
-	local topLbl = Instance.new("TextLabel")
-	topLbl.Parent = modal
-	topLbl.Size = UDim2.new(1, -44, 0, 32)
-	topLbl.Position = UDim2.new(0, 10, 0, 4)
-	topLbl.BackgroundTransparency = 1
-	topLbl.Text = titleText
-	topLbl.TextColor3 = BEIGE_ACCENT
-	topLbl.Font = Enum.Font.GothamBold
-	topLbl.TextSize = 12
-	topLbl.TextXAlignment = Enum.TextXAlignment.Left
-	topLbl.ZIndex = 21
-
-	local closeModalBtn = Instance.new("TextButton")
-	closeModalBtn.Parent = modal
-	closeModalBtn.Size = UDim2.new(0, 26, 0, 26)
-	closeModalBtn.Position = UDim2.new(1, -34, 0, 7)
-	closeModalBtn.BackgroundColor3 = BTN_COLOR
-	closeModalBtn.Text = "×"
-	closeModalBtn.TextColor3 = TEXT_COLOR
-	closeModalBtn.Font = Enum.Font.GothamBold
-	closeModalBtn.TextSize = 16
-	closeModalBtn.ZIndex = 21
-	AddCorner(closeModalBtn, 6)
-
-	closeModalBtn.MouseButton1Click:Connect(function()
-		modal:Destroy()
-	end)
-
-	local box = Instance.new("TextBox")
-	box.Parent = modal
-	box.Size = UDim2.new(1, -20, 1, -46)
-	box.Position = UDim2.new(0, 10, 0, 38)
-	box.BackgroundColor3 = BG_COLOR
-	box.BorderSizePixel = 0
-	box.Text = contentText
-	box.TextColor3 = TEXT_COLOR
-	box.Font = Enum.Font.Code
-	box.TextSize = 10
-	box.TextXAlignment = Enum.TextXAlignment.Left
-	box.TextYAlignment = Enum.TextYAlignment.Top
-	box.MultiLine = true
-	box.ClearTextOnFocus = false
-	box.TextEditable = false
-	box.ZIndex = 21
-	AddCorner(box, 7)
+	return false
 end
 
--- 1. YÜZEN AÇ/KAPAT BUTONU (MOBİL & PC)
+-- 1. YÜZEN AÇ/KAPAT BUTONU
 local ToggleBtn = Instance.new("TextButton")
 ToggleBtn.Name = "ToggleBtn"
 ToggleBtn.Parent = ScreenGui
-ToggleBtn.BackgroundColor3 = HEADER_COLOR
-ToggleBtn.BorderSizePixel = 0
 ToggleBtn.Position = UDim2.new(0.02, 0, 0.22, 0)
-ToggleBtn.Size = UDim2.new(0, 62, 0, 38)
+ToggleBtn.Size = UDim2.new(0, 72, 0, 38)
 ToggleBtn.Font = Enum.Font.GothamBold
-ToggleBtn.Text = "MENU"
-ToggleBtn.TextColor3 = BEIGE_ACCENT
-ToggleBtn.TextSize = 13
+ToggleBtn.Text = "MEGA v3"
+ToggleBtn.TextSize = 12
 ToggleBtn.Active = true
 ToggleBtn.Draggable = true
 AddCorner(ToggleBtn, 10)
-AddStroke(ToggleBtn, BEIGE_ACCENT, 1.2, 0.3)
+AddStroke(ToggleBtn, Theme.Accent, 1.2, 0.3)
+table.insert(ThemedHeaders, ToggleBtn)
+table.insert(ThemedAccents, ToggleBtn)
 
--- 2. ANA PENCERE (MAIN FRAME)
+-- 2. ANA PENCERE
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
 MainFrame.Parent = ScreenGui
-MainFrame.BackgroundColor3 = BG_COLOR
-MainFrame.BorderSizePixel = 0
-MainFrame.Position = UDim2.new(0.5, -205, 0.5, -170)
-MainFrame.Size = UDim2.new(0, 410, 0, 340)
+MainFrame.Position = UDim2.new(0.5, -240, 0.5, -190)
+MainFrame.Size = UDim2.new(0, 480, 0, 380)
 MainFrame.Active = true
 MainFrame.Draggable = true
 MainFrame.ClipsDescendants = true
 AddCorner(MainFrame, 12)
-AddStroke(MainFrame, BEIGE_ACCENT, 1.2, 0.45)
+AddStroke(MainFrame, Theme.Accent, 1.2, 0.45)
+table.insert(ThemedFrames, MainFrame)
 
--- Arka Plan Görseli (Hafif Şeffaf)
-local BGImage = Instance.new("ImageLabel")
+BGImage = Instance.new("ImageLabel")
 BGImage.Name = "BGImage"
 BGImage.Parent = MainFrame
 BGImage.Size = UDim2.new(1, 0, 1, 0)
-BGImage.Position = UDim2.new(0, 0, 0, 0)
 BGImage.BackgroundTransparency = 1
-BGImage.Image = BG_IMAGE_ASSET
-BGImage.ImageTransparency = 0.78
+BGImage.Image = Theme.BGImageAsset
+BGImage.ImageTransparency = Config.BGTransparency / 100
 BGImage.ScaleType = Enum.ScaleType.Crop
 BGImage.ZIndex = 0
 
--- Karartma Katmanı (Okunabilirlik için)
-local BGOverlay = Instance.new("Frame")
+BGOverlay = Instance.new("Frame")
 BGOverlay.Name = "BGOverlay"
 BGOverlay.Parent = MainFrame
 BGOverlay.Size = UDim2.new(1, 0, 1, 0)
-BGOverlay.Position = UDim2.new(0, 0, 0, 0)
-BGOverlay.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
-BGOverlay.BackgroundTransparency = 0.42
+BGOverlay.BackgroundTransparency = Config.OverlayTransparency / 100
 BGOverlay.BorderSizePixel = 0
 BGOverlay.ZIndex = 1
 
 local Header = Instance.new("Frame")
-Header.Name = "Header"
 Header.Parent = MainFrame
-Header.BackgroundColor3 = HEADER_COLOR
-Header.BorderSizePixel = 0
 Header.Size = UDim2.new(1, 0, 0, 42)
+Header.BorderSizePixel = 0
 Header.ZIndex = 2
 AddCorner(Header, 12)
+table.insert(ThemedHeaders, Header)
 
 local HeaderFiller = Instance.new("Frame")
 HeaderFiller.Parent = Header
-HeaderFiller.BackgroundColor3 = HEADER_COLOR
-HeaderFiller.BorderSizePixel = 0
 HeaderFiller.Position = UDim2.new(0, 0, 0.5, 0)
 HeaderFiller.Size = UDim2.new(1, 0, 0.5, 0)
+HeaderFiller.BorderSizePixel = 0
 HeaderFiller.ZIndex = 2
+table.insert(ThemedHeaders, HeaderFiller)
 
 local HeaderTitle = Instance.new("TextLabel")
 HeaderTitle.Parent = Header
-HeaderTitle.Size = UDim2.new(1, -50, 1, 0)
+HeaderTitle.Size = UDim2.new(1, -150, 1, 0)
 HeaderTitle.Position = UDim2.new(0, 14, 0, 0)
 HeaderTitle.BackgroundTransparency = 1
-HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub"
-HeaderTitle.TextColor3 = BEIGE_ACCENT
+HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v3"
 HeaderTitle.Font = Enum.Font.GothamBold
 HeaderTitle.TextSize = 14
 HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
 HeaderTitle.ZIndex = 3
+table.insert(ThemedAccents, HeaderTitle)
+
+local StatusPill = Instance.new("TextLabel")
+StatusPill.Parent = Header
+StatusPill.Size = UDim2.new(0, 92, 0, 22)
+StatusPill.Position = UDim2.new(1, -134, 0.5, -11)
+StatusPill.BackgroundTransparency = 1
+StatusPill.Text = "60 FPS | 0ms"
+StatusPill.Font = Enum.Font.GothamSemibold
+StatusPill.TextSize = 11
+StatusPill.ZIndex = 3
+table.insert(ThemedAccents, StatusPill)
 
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Parent = Header
 CloseBtn.Size = UDim2.new(0, 28, 0, 28)
 CloseBtn.Position = UDim2.new(1, -36, 0.5, -14)
-CloseBtn.BackgroundColor3 = BTN_COLOR
 CloseBtn.Text = "×"
-CloseBtn.TextColor3 = TEXT_COLOR
 CloseBtn.Font = Enum.Font.GothamBold
 CloseBtn.TextSize = 18
+CloseBtn.BorderSizePixel = 0
 CloseBtn.ZIndex = 3
 AddCorner(CloseBtn, 7)
+table.insert(ThemedButtons, CloseBtn)
 
-CloseBtn.MouseButton1Click:Connect(function()
-	MainFrame.Visible = false
-end)
+CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false end)
+ToggleBtn.MouseButton1Click:Connect(function() MainFrame.Visible = not MainFrame.Visible end)
 
-ToggleBtn.MouseButton1Click:Connect(function()
-	MainFrame.Visible = not MainFrame.Visible
-end)
-
--- 3. SEKMELER SİSTEMİ
+-- 3. SEKMELER
 local TabBar = Instance.new("Frame")
 TabBar.Parent = MainFrame
-TabBar.BackgroundColor3 = HEADER_COLOR
 TabBar.BackgroundTransparency = 0.18
 TabBar.BorderSizePixel = 0
 TabBar.Position = UDim2.new(0, 8, 0, 50)
-TabBar.Size = UDim2.new(0, 112, 1, -58)
+TabBar.Size = UDim2.new(0, 122, 1, -58)
 TabBar.ZIndex = 2
 AddCorner(TabBar, 10)
+table.insert(ThemedHeaders, TabBar)
 
-local TabListLayout = Instance.new("UIListLayout")
-TabListLayout.Parent = TabBar
-TabListLayout.Padding = UDim.new(0, 5)
+local TabScroll = Instance.new("ScrollingFrame")
+TabScroll.Parent = TabBar
+TabScroll.Size = UDim2.new(1, 0, 1, 0)
+TabScroll.BackgroundTransparency = 1
+TabScroll.BorderSizePixel = 0
+TabScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+TabScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+TabScroll.ScrollBarThickness = 2
+TabScroll.ZIndex = 3
 
-local TabPadding = Instance.new("UIPadding")
-TabPadding.Parent = TabBar
-TabPadding.PaddingTop = UDim.new(0, 6)
-TabPadding.PaddingBottom = UDim.new(0, 6)
-TabPadding.PaddingLeft = UDim.new(0, 6)
-TabPadding.PaddingRight = UDim.new(0, 6)
+local TabLayout = Instance.new("UIListLayout")
+TabLayout.Parent = TabScroll
+TabLayout.Padding = UDim.new(0, 5)
+
+local TabPad = Instance.new("UIPadding")
+TabPad.Parent = TabScroll
+TabPad.PaddingTop, TabPad.PaddingBottom, TabPad.PaddingLeft, TabPad.PaddingRight = 6, 6, 6, 6
 
 local ContentArea = Instance.new("Frame")
 ContentArea.Parent = MainFrame
-ContentArea.BackgroundColor3 = Color3.fromRGB(43, 43, 46)
 ContentArea.BackgroundTransparency = 0.25
 ContentArea.BorderSizePixel = 0
-ContentArea.Position = UDim2.new(0, 128, 0, 50)
-ContentArea.Size = UDim2.new(1, -136, 1, -58)
+ContentArea.Position = UDim2.new(0, 138, 0, 50)
+ContentArea.Size = UDim2.new(1, -146, 1, -58)
 ContentArea.ZIndex = 2
 AddCorner(ContentArea, 10)
+table.insert(ThemedFrames, ContentArea)
 
 local Tabs = {}
+local ActiveTabBtn = nil
+
+local function RefreshTabHighlight()
+	for _, t in ipairs(Tabs) do
+		t.Container.Visible = (t.Button == ActiveTabBtn)
+		if t.Button == ActiveTabBtn then
+			t.Button.BackgroundColor3 = Theme.Accent
+			t.Button.TextColor3 = Theme.Header
+		else
+			t.Button.BackgroundColor3 = Theme.Btn
+			t.Button.TextColor3 = Theme.Text
+		end
+	end
+end
+
+local function ApplyTheme()
+	for _, f in ipairs(ThemedFrames) do if f and f.Parent then f.BackgroundColor3 = Theme.BG end end
+	for _, h in ipairs(ThemedHeaders) do if h and h.Parent then h.BackgroundColor3 = Theme.Header end end
+	for _, b in ipairs(ThemedButtons) do
+		if b and b.Parent then
+			b.BackgroundColor3 = Theme.Btn
+			b.TextColor3 = Theme.Accent
+		end
+	end
+	for _, lbl in ipairs(ThemedAccents) do if lbl and lbl.Parent then lbl.TextColor3 = Theme.Accent end end
+	for _, s in ipairs(ThemedStrokes) do if s and s.Parent then s.Color = Theme.Accent end end
+	if BGImage then BGImage.ImageColor3 = Theme.Text end
+	if BGOverlay then BGOverlay.BackgroundColor3 = Theme.Header end
+	RefreshTabHighlight()
+end
 
 local function CreateTab(name)
 	local TabBtn = Instance.new("TextButton")
-	TabBtn.Parent = TabBar
+	TabBtn.Parent = TabScroll
 	TabBtn.Size = UDim2.new(1, 0, 0, 34)
-	TabBtn.BackgroundColor3 = BTN_COLOR
 	TabBtn.BorderSizePixel = 0
 	TabBtn.Text = name
-	TabBtn.TextColor3 = TEXT_COLOR
 	TabBtn.Font = Enum.Font.GothamSemibold
 	TabBtn.TextSize = 12
-	TabBtn.ZIndex = 3
+	TabBtn.ZIndex = 4
 	AddCorner(TabBtn, 7)
 
 	local Container = Instance.new("ScrollingFrame")
@@ -301,7 +410,6 @@ local function CreateTab(name)
 	Container.CanvasSize = UDim2.new(0, 0, 0, 0)
 	Container.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	Container.ScrollBarThickness = 4
-	Container.ScrollBarImageColor3 = BEIGE_SOFT
 	Container.ZIndex = 3
 
 	local UIList = Instance.new("UIListLayout")
@@ -311,30 +419,18 @@ local function CreateTab(name)
 
 	local Pad = Instance.new("UIPadding")
 	Pad.Parent = Container
-	Pad.PaddingTop = UDim.new(0, 8)
-	Pad.PaddingBottom = UDim.new(0, 8)
-	Pad.PaddingLeft = UDim.new(0, 8)
-	Pad.PaddingRight = UDim.new(0, 8)
+	Pad.PaddingTop, Pad.PaddingBottom, Pad.PaddingLeft, Pad.PaddingRight = 8, 8, 8, 8
 
 	TabBtn.MouseButton1Click:Connect(function()
-		for _, t in ipairs(Tabs) do
-			t.Container.Visible = false
-			t.Button.BackgroundColor3 = BTN_COLOR
-			t.Button.TextColor3 = TEXT_COLOR
-		end
-		Container.Visible = true
-		TabBtn.BackgroundColor3 = BEIGE_ACCENT
-		TabBtn.TextColor3 = HEADER_COLOR
+		ActiveTabBtn = TabBtn
+		RefreshTabHighlight()
 	end)
 
 	table.insert(Tabs, {Button = TabBtn, Container = Container})
-
 	if #Tabs == 1 then
-		Container.Visible = true
-		TabBtn.BackgroundColor3 = BEIGE_ACCENT
-		TabBtn.TextColor3 = HEADER_COLOR
+		ActiveTabBtn = TabBtn
+		RefreshTabHighlight()
 	end
-
 	return Container
 end
 
@@ -342,23 +438,18 @@ local function CreateButton(parent, text, callback)
 	local btn = Instance.new("TextButton")
 	btn.Parent = parent
 	btn.Size = UDim2.new(1, 0, 0, 32)
-	btn.BackgroundColor3 = BTN_COLOR
 	btn.BackgroundTransparency = 0.12
 	btn.BorderSizePixel = 0
 	btn.Text = text
-	btn.TextColor3 = BEIGE_ACCENT
 	btn.Font = Enum.Font.GothamSemibold
 	btn.TextSize = 12
 	btn.ZIndex = 4
 	AddCorner(btn, 7)
-	AddStroke(btn, BEIGE_ACCENT, 1, 0.78)
+	AddStroke(btn, Theme.Accent, 1, 0.78)
+	table.insert(ThemedButtons, btn)
 
-	btn.MouseEnter:Connect(function()
-		btn.BackgroundColor3 = BTN_HOVER
-	end)
-	btn.MouseLeave:Connect(function()
-		btn.BackgroundColor3 = BTN_COLOR
-	end)
+	btn.MouseEnter:Connect(function() btn.BackgroundColor3 = Theme.Hover end)
+	btn.MouseLeave:Connect(function() btn.BackgroundColor3 = Theme.Btn end)
 	btn.MouseButton1Click:Connect(callback)
 	return btn
 end
@@ -369,7 +460,7 @@ local function CreateInfoLabel(parent, text, height)
 	lbl.Size = UDim2.new(1, 0, 0, height or 24)
 	lbl.BackgroundTransparency = 1
 	lbl.Text = text
-	lbl.TextColor3 = MUTED_TEXT
+	lbl.TextColor3 = Theme.Muted
 	lbl.Font = Enum.Font.Gotham
 	lbl.TextSize = 11
 	lbl.TextWrapped = true
@@ -378,45 +469,95 @@ local function CreateInfoLabel(parent, text, height)
 	return lbl
 end
 
-local function GetGameRemote(remoteName)
-	local remotesFolder = ReplicatedStorage:FindFirstChild("Remotes")
-	if not remotesFolder then return nil end
-	return remotesFolder:FindFirstChild(remoteName)
-end
+local function CreateSlider(parent, labelText, minVal, maxVal, defaultVal, onChanged)
+	local frame = Instance.new("Frame")
+	frame.Parent = parent
+	frame.Size = UDim2.new(1, 0, 0, 42)
+	frame.BackgroundTransparency = 0.2
+	frame.BorderSizePixel = 0
+	frame.ZIndex = 4
+	AddCorner(frame, 7)
+	table.insert(ThemedHeaders, frame)
 
-local function FireGameRemote(remoteName, ...)
-	local remote = GetGameRemote(remoteName)
-	if not remote then
-		return false, "Bulunamadı"
+	local lbl = Instance.new("TextLabel")
+	lbl.Parent = frame
+	lbl.Size = UDim2.new(1, -16, 0, 18)
+	lbl.Position = UDim2.new(0, 8, 0, 2)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText .. ": " .. tostring(defaultVal)
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextSize = 11
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 5
+	table.insert(ThemedAccents, lbl)
+
+	local bar = Instance.new("Frame")
+	bar.Parent = frame
+	bar.Size = UDim2.new(1, -16, 0, 8)
+	bar.Position = UDim2.new(0, 8, 0, 25)
+	bar.BorderSizePixel = 0
+	bar.ZIndex = 5
+	AddCorner(bar, 4)
+	table.insert(ThemedButtons, bar)
+
+	local fill = Instance.new("Frame")
+	fill.Parent = bar
+	local initRatio = math.clamp((defaultVal - minVal) / (maxVal - minVal), 0, 1)
+	fill.Size = UDim2.new(initRatio, 0, 1, 0)
+	fill.BorderSizePixel = 0
+	fill.ZIndex = 6
+	AddCorner(fill, 4)
+	table.insert(ThemedAccents, fill)
+	fill.BackgroundColor3 = Theme.Accent
+
+	local dragging = false
+	local function updateFromX(x)
+		local ratio = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+		local val = math.floor(minVal + (maxVal - minVal) * ratio + 0.5)
+		fill.Size = UDim2.new(ratio, 0, 1, 0)
+		lbl.Text = labelText .. ": " .. tostring(val)
+		onChanged(val)
 	end
 
-	local args = {...}
-	local ok, res = pcall(function()
-		if remote:IsA("RemoteEvent") then
-			remote:FireServer(table.unpack(args))
-			return true
-		elseif remote:IsA("RemoteFunction") then
-			return remote:InvokeServer(table.unpack(args))
+	bar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			updateFromX(input.Position.X)
 		end
 	end)
-	return ok, res
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			updateFromX(input.Position.X)
+		end
+	end)
+
+	return {
+		SetValue = function(val)
+			local ratio = math.clamp((val - minVal) / (maxVal - minVal), 0, 1)
+			fill.Size = UDim2.new(ratio, 0, 1, 0)
+			lbl.Text = labelText .. ": " .. tostring(val)
+		end
+	}
 end
 
-local function ExtractAssetIdFromUrl(urlStr)
-	if type(urlStr) ~= "string" then return nil end
-	local idMatch = string.match(urlStr, "id=(%d+)") or string.match(urlStr, "(%d+)$")
-	return idMatch and tonumber(idMatch) or nil
-end
-
--- SEKMELERİ OLUŞTUR
+-- SEKMELER
 local TargetTab = CreateTab("Oyuncu Seç")
 local ToolsTab = CreateTab("İşlemler")
 local TPTab = CreateTab("Işınlanma")
 local HouseTab = CreateTab("Ev / Ban")
 local VisualsTab = CreateTab("Visuals")
+local ServerTab = CreateTab("Sunucu")
+local ThemeTab = CreateTab("Tema")
+local ConfigTab = CreateTab("Ayarlar")
 local AboutTab = CreateTab("Hakkımda")
 
 local SelectedTarget = nil
+local SearchQuery = ""
 
 local function GetHRP(player)
 	local char = player and player.Character
@@ -428,25 +569,49 @@ local function GetHumanoid(player)
 	return char and char:FindFirstChildOfClass("Humanoid")
 end
 
--- ==================== 0. OYUNCU SEÇME SEKMESİ ====================
+local function FireGameRemote(remoteName)
+	local remotesFolder = ReplicatedStorage:FindFirstChild("Remotes")
+	local remote = remotesFolder and remotesFolder:FindFirstChild(remoteName)
+	if remote and remote:IsA("RemoteEvent") then
+		return pcall(function() remote:FireServer() end)
+	end
+	return false
+end
+
+-- ==================== 0. OYUNCU SEÇ ====================
 local SelectedLabel = Instance.new("TextLabel")
 SelectedLabel.Parent = TargetTab
 SelectedLabel.Size = UDim2.new(1, 0, 0, 26)
-SelectedLabel.BackgroundColor3 = HEADER_COLOR
 SelectedLabel.BackgroundTransparency = 0.2
 SelectedLabel.BorderSizePixel = 0
 SelectedLabel.Text = "  Seçilen Oyuncu: Yok"
-SelectedLabel.TextColor3 = BEIGE_ACCENT
 SelectedLabel.Font = Enum.Font.GothamBold
 SelectedLabel.TextSize = 12
 SelectedLabel.TextXAlignment = Enum.TextXAlignment.Left
 SelectedLabel.ZIndex = 4
 AddCorner(SelectedLabel, 7)
+table.insert(ThemedHeaders, SelectedLabel)
+table.insert(ThemedAccents, SelectedLabel)
+
+local SearchBox = Instance.new("TextBox")
+SearchBox.Parent = TargetTab
+SearchBox.Size = UDim2.new(1, 0, 0, 28)
+SearchBox.BackgroundTransparency = 0.15
+SearchBox.BorderSizePixel = 0
+SearchBox.PlaceholderText = "Oyuncu ara (isim veya @kullanıcı)..."
+SearchBox.Text = ""
+SearchBox.TextColor3 = Theme.Text
+SearchBox.PlaceholderColor3 = Theme.Muted
+SearchBox.Font = Enum.Font.Gotham
+SearchBox.TextSize = 11
+SearchBox.ClearTextOnFocus = false
+SearchBox.ZIndex = 4
+AddCorner(SearchBox, 7)
+table.insert(ThemedHeaders, SearchBox)
 
 local PlayersScroll = Instance.new("ScrollingFrame")
 PlayersScroll.Parent = TargetTab
-PlayersScroll.Size = UDim2.new(1, 0, 0, 175)
-PlayersScroll.BackgroundColor3 = HEADER_COLOR
+PlayersScroll.Size = UDim2.new(1, 0, 0, 165)
 PlayersScroll.BackgroundTransparency = 0.25
 PlayersScroll.BorderSizePixel = 0
 PlayersScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -454,6 +619,7 @@ PlayersScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 PlayersScroll.ScrollBarThickness = 3
 PlayersScroll.ZIndex = 4
 AddCorner(PlayersScroll, 8)
+table.insert(ThemedHeaders, PlayersScroll)
 
 local PList = Instance.new("UIListLayout")
 PList.Parent = PlayersScroll
@@ -461,47 +627,52 @@ PList.Padding = UDim.new(0, 4)
 
 local PPad = Instance.new("UIPadding")
 PPad.Parent = PlayersScroll
-PPad.PaddingTop = UDim.new(0, 6)
-PPad.PaddingBottom = UDim.new(0, 6)
-PPad.PaddingLeft = UDim.new(0, 6)
-PPad.PaddingRight = UDim.new(0, 6)
+PPad.PaddingTop, PPad.PaddingBottom, PPad.PaddingLeft, PPad.PaddingRight = 6, 6, 6, 6
 
 local function RefreshPlayerList()
 	for _, child in ipairs(PlayersScroll:GetChildren()) do
-		if child:IsA("TextButton") then
-			child:Destroy()
-		end
+		if child:IsA("TextButton") then child:Destroy() end
 	end
-
+	local q = string.lower(SearchQuery)
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= LocalPlayer then
-			local isSelected = (SelectedTarget == plr)
-			local pBtn = Instance.new("TextButton")
-			pBtn.Parent = PlayersScroll
-			pBtn.Size = UDim2.new(1, 0, 0, 28)
-			pBtn.BackgroundColor3 = isSelected and BEIGE_ACCENT or BTN_COLOR
-			pBtn.BackgroundTransparency = isSelected and 0 or 0.12
-			pBtn.BorderSizePixel = 0
-			pBtn.Text = (isSelected and "✓ " or "") .. plr.DisplayName .. " (@" .. plr.Name .. ")"
-			pBtn.TextColor3 = isSelected and HEADER_COLOR or TEXT_COLOR
-			pBtn.Font = Enum.Font.GothamSemibold
-			pBtn.TextSize = 11
-			pBtn.TextTruncate = Enum.TextTruncate.AtEnd
-			pBtn.ZIndex = 5
-			AddCorner(pBtn, 6)
+			local match = (q == "")
+				or string.find(string.lower(plr.Name), q, 1, true)
+				or string.find(string.lower(plr.DisplayName), q, 1, true)
+			if match then
+				local isSelected = (SelectedTarget == plr)
+				local pBtn = Instance.new("TextButton")
+				pBtn.Parent = PlayersScroll
+				pBtn.Size = UDim2.new(1, 0, 0, 28)
+				pBtn.BackgroundColor3 = isSelected and Theme.Accent or Theme.Btn
+				pBtn.BackgroundTransparency = isSelected and 0 or 0.12
+				pBtn.BorderSizePixel = 0
+				pBtn.Text = (isSelected and "✓ " or "") .. plr.DisplayName .. " (@" .. plr.Name .. ")"
+				pBtn.TextColor3 = isSelected and Theme.Header or Theme.Text
+				pBtn.Font = Enum.Font.GothamSemibold
+				pBtn.TextSize = 11
+				pBtn.TextTruncate = Enum.TextTruncate.AtEnd
+				pBtn.ZIndex = 5
+				AddCorner(pBtn, 6)
 
-			pBtn.MouseButton1Click:Connect(function()
-				SelectedTarget = plr
-				SelectedLabel.Text = "  Seçilen Oyuncu: " .. plr.Name
-				RefreshPlayerList()
-			end)
+				pBtn.MouseButton1Click:Connect(function()
+					SelectedTarget = plr
+					SelectedLabel.Text = "  Seçilen Oyuncu: " .. plr.Name
+					RefreshPlayerList()
+					Notify("Hedef: " .. plr.Name)
+				end)
+			end
 		end
 	end
 end
 
+SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	SearchQuery = SearchBox.Text
+	RefreshPlayerList()
+end)
+
 CreateButton(TargetTab, "Listeyi Manuel Yenile", RefreshPlayerList)
 RefreshPlayerList()
-
 Players.PlayerAdded:Connect(RefreshPlayerList)
 Players.PlayerRemoving:Connect(function(plr)
 	if SelectedTarget == plr then
@@ -511,155 +682,19 @@ Players.PlayerRemoving:Connect(function(plr)
 	RefreshPlayerList()
 end)
 
--- ==================== 1. İŞLEMLER SEKMESİ (VIEW, TP, NOCLIP, FLY & AVATAR) ====================
-local Viewing = false
-local NoclipEnabled = false
-local FlyEnabled = false
+-- ==================== 1. İŞLEMLER ====================
+local Viewing, NoclipEnabled, FlyEnabled = false, false, false
+local InfJumpEnabled, ClickTPEnabled, AntiAFKEnabled = false, false, false
+local FollowEnabled, OrbitEnabled = false, false
+local OrbitAngle = 0
 
-local ViewBtn
-local NoclipBtn
-local FlyBtn
+local ViewBtn, NoclipBtn, FlyBtn, InfJumpBtn, ClickTPBtn, AntiAFKBtn, FollowBtn, OrbitBtn, LockMoveBtn
 
 local function ResetCamera()
 	Viewing = false
 	local hum = GetHumanoid(LocalPlayer)
-	if hum then
-		workspace.CurrentCamera.CameraSubject = hum
-	end
-	if ViewBtn then
-		ViewBtn.Text = "Seçilen Oyuncuyu İzle: KAPALI"
-	end
-end
-
-local function SetNoclipState(enabled)
-	NoclipEnabled = enabled
-	if enabled then
-		if FireGameRemote("NoClip") then
-			SelectedLabel.Text = "  NoClip aktif edildi!"
-		else
-			SelectedLabel.Text = "  NoClip remote bulunamadı!"
-		end
-		if NoclipBtn then
-			NoclipBtn.Text = "Noclip: AÇIK"
-		end
-	else
-		FireGameRemote("UnNoClip")
-		SelectedLabel.Text = "  NoClip kapatıldı!"
-		if NoclipBtn then
-			NoclipBtn.Text = "Noclip: KAPALI"
-		end
-	end
-end
-
-local function SetFlyState(enabled)
-	FlyEnabled = enabled
-	if enabled then
-		if FireGameRemote("StartFly") then
-			SelectedLabel.Text = "  Fly aktif edildi!"
-		else
-			SelectedLabel.Text = "  StartFly remote bulunamadı!"
-		end
-		if FlyBtn then
-			FlyBtn.Text = "Fly: AÇIK"
-		end
-	else
-		FireGameRemote("StopFly")
-		SelectedLabel.Text = "  Fly kapatıldı!"
-		if FlyBtn then
-			FlyBtn.Text = "Fly: KAPALI"
-		end
-	end
-end
-
-local function CopyAvatarViaRemotes(targetPlayer)
-	if not targetPlayer then
-		SelectedLabel.Text = "  Önce bir oyuncu seçin!"
-		return
-	end
-
-	local okDirect, resDirect = FireGameRemote("ChangePlayerToAvatar", targetPlayer.UserId)
-	print("[AvatarCopy] ChangePlayerToAvatar(UserId):", tostring(okDirect), tostring(resDirect))
-	if okDirect and resDirect ~= false then
-		SelectedLabel.Text = "  Avatar kopyalandı: " .. targetPlayer.Name
-		return
-	end
-
-	local okInfo, appInfo = FireGameRemote("GetCharacterAppearanceInfo", targetPlayer.UserId)
-	print("[AvatarCopy] GetCharacterAppearanceInfo:", tostring(okInfo), typeof(appInfo))
-	if okInfo and appInfo then
-		local okUpd = FireGameRemote("UpdateCharacterAppearance", appInfo)
-		print("[AvatarCopy] UpdateCharacterAppearance:", tostring(okUpd))
-		if okUpd then
-			SelectedLabel.Text = "  Avatar güncellendi: " .. targetPlayer.Name
-			return
-		end
-	end
-
-	local targetChar = targetPlayer.Character
-	if not targetChar then
-		SelectedLabel.Text = "  Hedef karakter yüklenmedi!"
-		return
-	end
-
-	local triedCount = 0
-	local successCount = 0
-
-	local shirt = targetChar:FindFirstChildOfClass("Shirt")
-	local shirtId = shirt and ExtractAssetIdFromUrl(shirt.ShirtTemplate)
-	if shirtId then
-		triedCount += 1
-		local ok = FireGameRemote("WearShirt", shirtId) or FireGameRemote("Wear", shirtId)
-		if ok then successCount += 1 end
-		print("[AvatarCopy] ShirtId:", shirtId, "->", tostring(ok))
-	end
-
-	local pants = targetChar:FindFirstChildOfClass("Pants")
-	local pantsId = pants and ExtractAssetIdFromUrl(pants.PantsTemplate)
-	if pantsId then
-		triedCount += 1
-		local ok = FireGameRemote("WearPants", pantsId) or FireGameRemote("Wear", pantsId)
-		if ok then successCount += 1 end
-		print("[AvatarCopy] PantsId:", pantsId, "->", tostring(ok))
-	end
-
-	local bc = targetChar:FindFirstChildOfClass("BodyColors")
-	if bc then
-		triedCount += 1
-		local ok = FireGameRemote("ChangeBodyColor", bc.TorsoColor3)
-		if ok then successCount += 1 end
-		print("[AvatarCopy] BodyColor ->", tostring(ok))
-	end
-
-	SelectedLabel.Text = "  Parça denendi (" .. tostring(successCount) .. "/" .. tostring(triedCount) .. ")"
-end
-
-local function LogRemotes()
-	local entries = {}
-	local count = 0
-
-	for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
-		if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
-			count += 1
-			local line = obj.ClassName .. " -> " .. obj:GetFullName()
-			table.insert(entries, line)
-			print("[Remote] " .. line)
-		end
-	end
-
-	local fullText = table.concat(entries, "\n")
-
-	if count == 0 then
-		SelectedLabel.Text = "  Hiç Remote bulunamadı!"
-		return
-	end
-
-	local copied = CopyToClipboardSafe(fullText)
-	if copied then
-		SelectedLabel.Text = "  " .. tostring(count) .. " Remote panoya kopyalandı!"
-	else
-		SelectedLabel.Text = "  Pano kapalı, pencere açıldı!"
-		ShowCopyFallbackModal("Remote Listesi (" .. tostring(count) .. ")", fullText)
-	end
+	if hum then workspace.CurrentCamera.CameraSubject = hum end
+	if ViewBtn then ViewBtn.Text = "Seçilen Oyuncuyu İzle: KAPALI" end
 end
 
 ViewBtn = CreateButton(ToolsTab, "Seçilen Oyuncuyu İzle: KAPALI", function()
@@ -670,7 +705,7 @@ ViewBtn = CreateButton(ToolsTab, "Seçilen Oyuncuyu İzle: KAPALI", function()
 			workspace.CurrentCamera.CameraSubject = targetHum
 			ViewBtn.Text = "Seçilen Oyuncuyu İzle: AÇIK"
 		else
-			SelectedLabel.Text = "  Önce geçerli bir oyuncu seçin!"
+			Notify("Önce oyuncu seçin!")
 		end
 	else
 		ResetCamera()
@@ -678,170 +713,371 @@ ViewBtn = CreateButton(ToolsTab, "Seçilen Oyuncuyu İzle: KAPALI", function()
 end)
 
 CreateButton(ToolsTab, "Seçilen Oyuncuya Işınlan", function()
-	local myHRP = GetHRP(LocalPlayer)
-	local targetHRP = GetHRP(SelectedTarget)
+	local myHRP, targetHRP = GetHRP(LocalPlayer), GetHRP(SelectedTarget)
 	if myHRP and targetHRP then
 		myHRP.CFrame = targetHRP.CFrame * CFrame.new(0, 0, 3)
+		Notify(SelectedTarget.Name .. " yanına ışınlandın")
+	else
+		Notify("Hedef bulunamadı")
 	end
 end)
 
-NoclipBtn = CreateButton(ToolsTab, "Noclip: KAPALI", function()
-	SetNoclipState(not NoclipEnabled)
+FollowBtn = CreateButton(ToolsTab, "Hedefi Takip Et: KAPALI", function()
+	FollowEnabled = not FollowEnabled
+	if FollowEnabled then OrbitEnabled = false; OrbitBtn.Text = "Hedef Etrafında Dön: KAPALI" end
+	FollowBtn.Text = "Hedefi Takip Et: " .. (FollowEnabled and "AÇIK" or "KAPALI")
 end)
 
-FlyBtn = CreateButton(ToolsTab, "Fly: KAPALI", function()
-	SetFlyState(not FlyEnabled)
+OrbitBtn = CreateButton(ToolsTab, "Hedef Etrafında Dön: KAPALI", function()
+	OrbitEnabled = not OrbitEnabled
+	if OrbitEnabled then FollowEnabled = false; FollowBtn.Text = "Hedefi Takip Et: KAPALI" end
+	OrbitBtn.Text = "Hedef Etrafında Dön: " .. (OrbitEnabled and "AÇIK" or "KAPALI")
 end)
 
-CreateButton(ToolsTab, "Avatar Kopyala (Remote)", function()
-	CopyAvatarViaRemotes(SelectedTarget)
+NoclipBtn = CreateButton(ToolsTab, "Noclip [N]: KAPALI", function()
+	NoclipEnabled = not NoclipEnabled
+	FireGameRemote(NoclipEnabled and "NoClip" or "UnNoClip")
+	NoclipBtn.Text = "Noclip [N]: " .. (NoclipEnabled and "AÇIK" or "KAPALI")
+	Notify("Noclip " .. (NoclipEnabled and "açıldı" or "kapandı"))
 end)
 
-CreateButton(ToolsTab, "Oyun Remote'larını Tara (F9)", LogRemotes)
+FlyBtn = CreateButton(ToolsTab, "Fly [G]: KAPALI", function()
+	FlyEnabled = not FlyEnabled
+	FireGameRemote(FlyEnabled and "StartFly" or "StopFly")
+	FlyBtn.Text = "Fly [G]: " .. (FlyEnabled and "AÇIK" or "KAPALI")
+	Notify("Fly " .. (FlyEnabled and "açıldı" or "kapandı"))
+end)
+
+CreateSlider(ToolsTab, "WalkSpeed", 16, 120, Config.WalkSpeed, function(v)
+	Config.WalkSpeed = v
+	local hum = GetHumanoid(LocalPlayer)
+	if hum then hum.WalkSpeed = v end
+end)
+
+CreateSlider(ToolsTab, "JumpPower", 50, 180, Config.JumpPower, function(v)
+	Config.JumpPower = v
+	local hum = GetHumanoid(LocalPlayer)
+	if hum then hum.UseJumpPower = true; hum.JumpPower = v end
+end)
+
+LockMoveBtn = CreateButton(ToolsTab, "Hız/Zıplama Kilitle: " .. (Config.LockMovement and "AÇIK" or "KAPALI"), function()
+	Config.LockMovement = not Config.LockMovement
+	LockMoveBtn.Text = "Hız/Zıplama Kilitle: " .. (Config.LockMovement and "AÇIK" or "KAPALI")
+end)
+
+InfJumpBtn = CreateButton(ToolsTab, "Infinite Jump: KAPALI", function()
+	InfJumpEnabled = not InfJumpEnabled
+	InfJumpBtn.Text = "Infinite Jump: " .. (InfJumpEnabled and "AÇIK" or "KAPALI")
+end)
+
+ClickTPBtn = CreateButton(ToolsTab, "Ctrl+Tık Işınlanma: KAPALI", function()
+	ClickTPEnabled = not ClickTPEnabled
+	ClickTPBtn.Text = "Ctrl+Tık Işınlanma: " .. (ClickTPEnabled and "AÇIK" or "KAPALI")
+end)
+
+AntiAFKBtn = CreateButton(ToolsTab, "Anti-AFK: KAPALI", function()
+	AntiAFKEnabled = not AntiAFKEnabled
+	AntiAFKBtn.Text = "Anti-AFK: " .. (AntiAFKEnabled and "AÇIK" or "KAPALI")
+end)
+
+CreateButton(ToolsTab, "Karakteri Yeniden Doğur [R]", function()
+	local hum = GetHumanoid(LocalPlayer)
+	if hum then hum.Health = 0 end
+end)
+
+UserInputService.JumpRequest:Connect(function()
+	if InfJumpEnabled then
+		local hum = GetHumanoid(LocalPlayer)
+		if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+	end
+end)
+
+LocalPlayer:GetMouse().Button1Down:Connect(function()
+	if ClickTPEnabled and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+		local mouse = LocalPlayer:GetMouse()
+		local hrp = GetHRP(LocalPlayer)
+		if hrp and mouse.Hit then
+			hrp.CFrame = CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0))
+		end
+	end
+end)
+
+LocalPlayer.Idled:Connect(function()
+	if AntiAFKEnabled then
+		local vu = game:GetService("VirtualUser")
+		pcall(function() vu:CaptureController(); vu:ClickButton2(Vector2.new()) end)
+	end
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	if Config.LockMovement then
+		local hum = GetHumanoid(LocalPlayer)
+		if hum then
+			if hum.WalkSpeed ~= Config.WalkSpeed then hum.WalkSpeed = Config.WalkSpeed end
+			if hum.JumpPower ~= Config.JumpPower then hum.UseJumpPower = true; hum.JumpPower = Config.JumpPower end
+		end
+	end
+	if SelectedTarget and (FollowEnabled or OrbitEnabled) then
+		local myHRP, tHRP = GetHRP(LocalPlayer), GetHRP(SelectedTarget)
+		if myHRP and tHRP then
+			if FollowEnabled then
+				myHRP.CFrame = tHRP.CFrame * CFrame.new(0, 0, 4)
+			elseif OrbitEnabled then
+				OrbitAngle += dt * 3.5
+				local offset = Vector3.new(math.cos(OrbitAngle) * 6, 1.5, math.sin(OrbitAngle) * 6)
+				myHRP.CFrame = CFrame.lookAt(tHRP.Position + offset, tHRP.Position)
+			end
+		end
+	end
+end)
 
 LocalPlayer.CharacterAdded:Connect(function()
 	task.wait(0.35)
-	if Viewing then
-		ResetCamera()
-	end
-	if NoclipEnabled then
-		SetNoclipState(false)
-	end
-	if FlyEnabled then
-		SetFlyState(false)
+	if Viewing then ResetCamera() end
+	if NoclipEnabled then NoclipEnabled = false; NoclipBtn.Text = "Noclip [N]: KAPALI" end
+	if FlyEnabled then FlyEnabled = false; FlyBtn.Text = "Fly [G]: KAPALI" end
+	local hum = GetHumanoid(LocalPlayer)
+	if hum then
+		hum.WalkSpeed = Config.WalkSpeed
+		hum.UseJumpPower = true
+		hum.JumpPower = Config.JumpPower
 	end
 end)
 
--- ==================== 2. IŞINLANMA (TELEPORT) SEKMESİ ====================
+-- ==================== 2. IŞINLANMA ====================
 local Locations = {
 	{"Merkez / Spawn", Vector3.new(-12, 18, 120)},
 	{"Karakol / Polis", Vector3.new(-140, 18, 180)},
 	{"Hastane", Vector3.new(-220, 18, 50)},
 	{"Banka", Vector3.new(-30, 18, -100)},
 	{"Okul", Vector3.new(-330, 18, 200)},
-	{"Kasa / Gizli Oda", Vector3.new(-50, 20, -110)}
+	{"Kasa / Gizli Oda", Vector3.new(-50, 20, -110)},
 }
 
 for _, loc in ipairs(Locations) do
 	local name, pos = loc[1], loc[2]
 	CreateButton(TPTab, name .. "  →  Işınlan", function()
 		local myHRP = GetHRP(LocalPlayer)
-		if myHRP then
-			myHRP.CFrame = CFrame.new(pos)
-		end
+		if myHRP then myHRP.CFrame = CFrame.new(pos); Notify(name .. " konumuna ışınlandın") end
 	end)
 end
 
--- ==================== 3. EV BAN KALDIRMA SEKMESİ ====================
-CreateInfoLabel(HouseTab, "Not: Yerel çalışma alanındaki bilinen ban nesnelerini temizlemeyi dener.", 32)
-
+-- ==================== 3. EV / BAN ====================
+CreateInfoLabel(HouseTab, "Yerel çalışma alanındaki bilinen ban engellerini temizler.", 30)
 CreateButton(HouseTab, "Ev Ban Engellerini Temizle", function()
-	local removedCount = 0
-
+	local removed = 0
 	for _, obj in ipairs(workspace:GetDescendants()) do
 		local lowerName = string.lower(obj.Name)
 		if obj.Name == "BanBlock" or obj.Name == "BanBariyer" or obj.Name == "HouseBan" or string.find(lowerName, "ban") then
 			if obj:IsA("BasePart") or obj:IsA("Folder") or obj:IsA("Model") or obj:IsA("BoolValue") or obj:IsA("StringValue") then
-				pcall(function()
-					obj:Destroy()
-					removedCount += 1
-				end)
+				pcall(function() obj:Destroy(); removed += 1 end)
 			end
 		end
 	end
-
-	if LocalPlayer.Character then
-		for _, v in ipairs(LocalPlayer.Character:GetDescendants()) do
-			if v.Name == "Ban" or v.Name == "HouseBan" then
-				pcall(function()
-					v:Destroy()
-					removedCount += 1
-				end)
-			end
-		end
-	end
-
-	warn("[Utku Mega Hub] Temizlenen nesne sayısı: " .. tostring(removedCount))
+	Notify("Temizlenen ban nesnesi: " .. tostring(removed))
 end)
 
--- ==================== 4. VISUALS (ESP) SEKMESİ ====================
-local ESPEnabled = false
-local ESPBtn
+-- ==================== 4. VISUALS ====================
+local ESPEnabled, HighlightEnabled, FullBrightEnabled = false, false, false
+local ESPBtn, HLBtn, FBBtn
+local SavedLighting = {Brightness = Lighting.Brightness, ClockTime = Lighting.ClockTime, GlobalShadows = Lighting.GlobalShadows}
 
-local function ClearAllESP()
+local function ClearVisuals()
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr.Character then
 			local head = plr.Character:FindFirstChild("Head")
-			if head and head:FindFirstChild("UtkuESP") then
-				head.UtkuESP:Destroy()
-			end
+			if head and head:FindFirstChild("UtkuESP") then head.UtkuESP:Destroy() end
+			local hl = plr.Character:FindFirstChild("UtkuHighlight")
+			if hl then hl:Destroy() end
 		end
 	end
 end
 
-local function UpdateESPForPlayer(plr)
-	if not ESPEnabled or plr == LocalPlayer then return end
+local function UpdateVisualsForPlayer(plr)
+	if plr == LocalPlayer or not plr.Character then return end
 	local char = plr.Character
-	local head = char and char:FindFirstChild("Head")
-	local targetHRP = char and char:FindFirstChild("HumanoidRootPart")
+	local head = char:FindFirstChild("Head")
+	local tHRP = char:FindFirstChild("HumanoidRootPart")
 	local myHRP = GetHRP(LocalPlayer)
 
-	if not head or not targetHRP or not myHRP then return end
+	if ESPEnabled and head and tHRP and myHRP then
+		local bb = head:FindFirstChild("UtkuESP")
+		if not bb then
+			bb = Instance.new("BillboardGui")
+			bb.Name = "UtkuESP"
+			bb.AlwaysOnTop = true
+			bb.Size = UDim2.new(0, 150, 0, 28)
+			bb.StudsOffset = Vector3.new(0, 2.2, 0)
+			bb.Parent = head
 
-	local billboard = head:FindFirstChild("UtkuESP")
-	if not billboard then
-		billboard = Instance.new("BillboardGui")
-		billboard.Name = "UtkuESP"
-		billboard.AlwaysOnTop = true
-		billboard.Size = UDim2.new(0, 140, 0, 28)
-		billboard.StudsOffset = Vector3.new(0, 2.2, 0)
-		billboard.Parent = head
-
-		local textLabel = Instance.new("TextLabel")
-		textLabel.Name = "ESPLabel"
-		textLabel.Size = UDim2.new(1, 0, 1, 0)
-		textLabel.BackgroundTransparency = 1
-		textLabel.TextColor3 = BEIGE_ACCENT
-		textLabel.TextStrokeTransparency = 0.35
-		textLabel.TextSize = 12
-		textLabel.Font = Enum.Font.GothamBold
-		textLabel.Parent = billboard
+			local lbl = Instance.new("TextLabel")
+			lbl.Name = "ESPLabel"
+			lbl.Size = UDim2.new(1, 0, 1, 0)
+			lbl.BackgroundTransparency = 1
+			lbl.TextStrokeTransparency = 0.35
+			lbl.TextSize = 12
+			lbl.Font = Enum.Font.GothamBold
+			lbl.Parent = bb
+		end
+		local dist = math.floor((myHRP.Position - tHRP.Position).Magnitude)
+		local lbl = bb:FindFirstChild("ESPLabel")
+		if lbl then lbl.Text = plr.Name .. " [" .. tostring(dist) .. "m]"; lbl.TextColor3 = Theme.Accent end
 	end
 
-	local dist = math.floor((myHRP.Position - targetHRP.Position).Magnitude)
-	local label = billboard:FindFirstChild("ESPLabel")
-	if label then
-		label.Text = plr.Name .. " [" .. tostring(dist) .. "m]"
+	if HighlightEnabled then
+		local hl = char:FindFirstChild("UtkuHighlight")
+		if not hl then
+			hl = Instance.new("Highlight")
+			hl.Name = "UtkuHighlight"
+			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			hl.Parent = char
+		end
+		hl.FillColor = Theme.Accent
+		hl.OutlineColor = Theme.Text
+		hl.FillTransparency = 0.65
 	end
 end
 
 ESPBtn = CreateButton(VisualsTab, "Oyuncu ESP: KAPALI", function()
 	ESPEnabled = not ESPEnabled
-	if ESPEnabled then
-		ESPBtn.Text = "Oyuncu ESP: AÇIK"
-		task.spawn(function()
-			while ESPEnabled do
-				for _, plr in ipairs(Players:GetPlayers()) do
-					UpdateESPForPlayer(plr)
-				end
-				task.wait(0.25)
-			end
-		end)
+	ESPBtn.Text = "Oyuncu ESP: " .. (ESPEnabled and "AÇIK" or "KAPALI")
+	if not ESPEnabled then ClearVisuals() end
+end)
+
+HLBtn = CreateButton(VisualsTab, "Highlight (Chams): KAPALI", function()
+	HighlightEnabled = not HighlightEnabled
+	HLBtn.Text = "Highlight (Chams): " .. (HighlightEnabled and "AÇIK" or "KAPALI")
+	if not HighlightEnabled then ClearVisuals() end
+end)
+
+FBBtn = CreateButton(VisualsTab, "FullBright: KAPALI", function()
+	FullBrightEnabled = not FullBrightEnabled
+	FBBtn.Text = "FullBright: " .. (FullBrightEnabled and "AÇIK" or "KAPALI")
+	if FullBrightEnabled then
+		Lighting.Brightness = 2; Lighting.ClockTime = 14; Lighting.GlobalShadows = false
 	else
-		ESPBtn.Text = "Oyuncu ESP: KAPALI"
-		ClearAllESP()
+		Lighting.Brightness = SavedLighting.Brightness; Lighting.ClockTime = SavedLighting.ClockTime; Lighting.GlobalShadows = SavedLighting.GlobalShadows
 	end
 end)
 
--- ==================== 5. HAKKIMDA SEKMESİ ====================
+CreateSlider(VisualsTab, "Kamera FOV", 50, 120, Config.FOV, function(v)
+	Config.FOV = v
+	workspace.CurrentCamera.FieldOfView = v
+end)
+
+task.spawn(function()
+	while task.wait(0.25) do
+		if ESPEnabled or HighlightEnabled then
+			for _, plr in ipairs(Players:GetPlayers()) do UpdateVisualsForPlayer(plr) end
+		end
+	end
+end)
+
+-- ==================== 5. SUNUCU ====================
+local ServerInfo = CreateInfoLabel(ServerTab, "Oyuncu: 0 | JobId: -", 34)
+task.spawn(function()
+	while task.wait(1) do
+		ServerInfo.Text = "Oyuncu: " .. tostring(#Players:GetPlayers()) .. "/" .. tostring(Players.MaxPlayers) .. " | JobId: " .. string.sub(tostring(game.JobId), 1, 10)
+	end
+end)
+
+CreateButton(ServerTab, "JobId Kopyala", function()
+	local ok = CopyToClipboardSafe(tostring(game.JobId))
+	Notify(ok and "JobId kopyalandı!" or "Pano desteklenmiyor")
+end)
+
+CreateButton(ServerTab, "Sunucuya Yeniden Gir (Rejoin)", function()
+	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+end)
+
+CreateButton(ServerTab, "Başka Sunucuya Geç (Server Hop)", function()
+	local ok, body = pcall(function()
+		return game:HttpGet("https://games.roblox.com/v1/games/" .. tostring(game.PlaceId) .. "/servers/Public?sortOrder=Asc&limit=100")
+	end)
+	if ok and body then
+		local data = HttpService:JSONDecode(body)
+		for _, srv in ipairs(data.data or {}) do
+			if srv.playing < srv.maxPlayers and srv.id ~= game.JobId then
+				TeleportService:TeleportToPlaceInstance(game.PlaceId, srv.id, LocalPlayer)
+				return
+			end
+		end
+	end
+	Notify("Uygun sunucu bulunamadı")
+end)
+
+-- ==================== 6. TEMA PALETİ ====================
+CreateInfoLabel(ThemeTab, "Hazır Paletler:", 22)
+local rSlider, gSlider, bSlider
+
+local function ApplyPaletteByIndex(idx)
+	local pal = Palettes[idx] or Palettes[1]
+	Config.PaletteIndex = idx
+	Theme.BG, Theme.Header, Theme.Accent, Theme.Soft, Theme.Btn, Theme.Hover, Theme.Text =
+		pal.BG, pal.Header, pal.Accent, pal.Soft, pal.Btn, pal.Hover, pal.Text
+	Config.CustomAccent = {math.floor(pal.Accent.R * 255), math.floor(pal.Accent.G * 255), math.floor(pal.Accent.B * 255)}
+	ApplyTheme()
+	if rSlider then rSlider.SetValue(Config.CustomAccent[1]) end
+	if gSlider then gSlider.SetValue(Config.CustomAccent[2]) end
+	if bSlider then bSlider.SetValue(Config.CustomAccent[3]) end
+end
+
+for i, pal in ipairs(Palettes) do
+	CreateButton(ThemeTab, "Palet: " .. pal.Name, function()
+		ApplyPaletteByIndex(i)
+		Notify("Tema: " .. pal.Name)
+	end)
+end
+
+CreateInfoLabel(ThemeTab, "Özel Vurgu Rengi (RGB):", 22)
+local function syncCustomAccent()
+	Theme.Accent = Color3.fromRGB(Config.CustomAccent[1], Config.CustomAccent[2], Config.CustomAccent[3])
+	ApplyTheme()
+end
+
+rSlider = CreateSlider(ThemeTab, "Kırmızı (R)", 0, 255, Config.CustomAccent[1], function(v) Config.CustomAccent[1] = v; syncCustomAccent() end)
+gSlider = CreateSlider(ThemeTab, "Yeşil (G)", 0, 255, Config.CustomAccent[2], function(v) Config.CustomAccent[2] = v; syncCustomAccent() end)
+bSlider = CreateSlider(ThemeTab, "Mavi (B)", 0, 255, Config.CustomAccent[3], function(v) Config.CustomAccent[3] = v; syncCustomAccent() end)
+
+CreateSlider(ThemeTab, "Arka Plan Şeffaflığı (%)", 0, 100, Config.BGTransparency, function(v)
+	Config.BGTransparency = v
+	if BGImage then BGImage.ImageTransparency = v / 100 end
+end)
+
+CreateSlider(ThemeTab, "Karartma Katmanı (%)", 0, 100, Config.OverlayTransparency, function(v)
+	Config.OverlayTransparency = v
+	if BGOverlay then BGOverlay.BackgroundTransparency = v / 100 end
+end)
+
+-- ==================== 7. AYARLAR (CONFIG) ====================
+CreateButton(ConfigTab, "Ayarları Kaydet (JSON)", SaveConfig)
+CreateButton(ConfigTab, "Ayarları Yükle (JSON)", function()
+	if LoadConfig() then
+		ApplyPaletteByIndex(Config.PaletteIndex)
+		syncCustomAccent()
+		if BGImage then BGImage.ImageTransparency = Config.BGTransparency / 100 end
+		if BGOverlay then BGOverlay.BackgroundTransparency = Config.OverlayTransparency / 100 end
+		workspace.CurrentCamera.FieldOfView = Config.FOV
+		Notify("Ayarlar yüklendi!")
+	else
+		Notify("Kayıtlı config bulunamadı")
+	end
+end)
+
+local KBBtn = CreateButton(ConfigTab, "Kısayol Tuşları: " .. (Config.KeybindsEnabled and "AÇIK" or "KAPALI"), function()
+	Config.KeybindsEnabled = not Config.KeybindsEnabled
+	KBBtn.Text = "Kısayol Tuşları: " .. (Config.KeybindsEnabled and "AÇIK" or "KAPALI")
+end)
+
+-- ==================== 8. HAKKIMDA ====================
 local AboutCard = Instance.new("Frame")
 AboutCard.Parent = AboutTab
-AboutCard.Size = UDim2.new(1, 0, 0, 225)
-AboutCard.BackgroundColor3 = HEADER_COLOR
+AboutCard.Size = UDim2.new(1, 0, 0, 165)
 AboutCard.BackgroundTransparency = 0.2
 AboutCard.BorderSizePixel = 0
 AboutCard.ZIndex = 4
 AddCorner(AboutCard, 10)
+table.insert(ThemedHeaders, AboutCard)
 
 local AboutLayout = Instance.new("UIListLayout")
 AboutLayout.Parent = AboutCard
@@ -850,75 +1086,63 @@ AboutLayout.Padding = UDim.new(0, 10)
 
 local AboutPad = Instance.new("UIPadding")
 AboutPad.Parent = AboutCard
-AboutPad.PaddingTop = UDim.new(0, 14)
-AboutPad.PaddingBottom = UDim.new(0, 12)
-AboutPad.PaddingLeft = UDim.new(0, 12)
-AboutPad.PaddingRight = UDim.new(0, 12)
+AboutPad.PaddingTop, AboutPad.PaddingBottom, AboutPad.PaddingLeft, AboutPad.PaddingRight = 14, 12, 12, 12
 
 local AboutLabel = Instance.new("TextLabel")
 AboutLabel.Parent = AboutCard
 AboutLabel.Size = UDim2.new(1, 0, 0, 22)
 AboutLabel.BackgroundTransparency = 1
-AboutLabel.Text = "Roblox: AMATOR_TURK"
-AboutLabel.TextColor3 = BEIGE_ACCENT
+AboutLabel.Text = "Roblox: AMATOR_TURK  |  1903"
 AboutLabel.Font = Enum.Font.GothamBold
 AboutLabel.TextSize = 14
 AboutLabel.ZIndex = 5
+table.insert(ThemedAccents, AboutLabel)
 
-local AvatarImage = Instance.new("ImageLabel")
-AvatarImage.Parent = AboutCard
-AvatarImage.Size = UDim2.new(0, 96, 0, 96)
-AvatarImage.BackgroundColor3 = BTN_COLOR
-AvatarImage.BorderSizePixel = 0
-AvatarImage.ZIndex = 5
-AddCorner(AvatarImage, 48)
-AddStroke(AvatarImage, BEIGE_ACCENT, 1.5, 0.25)
+local IGButton = CreateButton(AboutCard, "Instagram: @utku.ss (Kopyala)", function()
+	local ok = CopyToClipboardSafe("https://instagram.com/utku.ss")
+	Notify(ok and "Instagram linki kopyalandı!" or "Pano desteklenmiyor")
+end)
 
-task.spawn(function()
-	local ok, userId = pcall(function()
-		return Players:GetUserIdFromNameAsync("AMATOR_TURK")
-	end)
-	if ok and userId then
-		pcall(function()
-			AvatarImage.Image = Players:GetUserThumbnailAsync(
-				userId,
-				Enum.ThumbnailType.HeadShot,
-				Enum.ThumbnailSize.Size150x150
-			)
-		end)
+-- FPS & Ping Sayacı
+local frameCount, elapsed = 0, 0
+RunService.RenderStepped:Connect(function(dt)
+	frameCount += 1
+	elapsed += dt
+	if elapsed >= 0.5 then
+		local fps = math.floor(frameCount / elapsed)
+		local ping = 0
+		pcall(function() ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()) end)
+		StatusPill.Text = tostring(fps) .. " FPS | " .. tostring(ping) .. "ms"
+		frameCount, elapsed = 0, 0
 	end
 end)
 
-local IGButton = Instance.new("TextButton")
-IGButton.Parent = AboutCard
-IGButton.Size = UDim2.new(1, 0, 0, 34)
-IGButton.BackgroundColor3 = BTN_COLOR
-IGButton.BorderSizePixel = 0
-IGButton.Text = "Instagram: @utku.ss (Kopyala)"
-IGButton.TextColor3 = BEIGE_ACCENT
-IGButton.Font = Enum.Font.GothamSemibold
-IGButton.TextSize = 12
-IGButton.ZIndex = 5
-AddCorner(IGButton, 7)
-AddStroke(IGButton, BEIGE_ACCENT, 1, 0.7)
-
-IGButton.MouseButton1Click:Connect(function()
-	local copied = CopyToClipboardSafe("https://instagram.com/utku.ss")
-	if copied then
-		IGButton.Text = "Link Kopyalandı!"
-		task.wait(1.5)
-		IGButton.Text = "Instagram: @utku.ss (Kopyala)"
-	else
-		IGButton.Text = "Pano kapalı, pencere açıldı!"
-		ShowCopyFallbackModal("Instagram Linki", "https://instagram.com/utku.ss")
-		task.wait(1.5)
-		IGButton.Text = "Instagram: @utku.ss (Kopyala)"
-	end
-end)
-
--- PC için F tuşu ile gizleme
+-- Kısayollar
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if not gameProcessed and input.KeyCode == Enum.KeyCode.F then
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.F then
 		MainFrame.Visible = not MainFrame.Visible
+	elseif Config.KeybindsEnabled then
+		if input.KeyCode == Enum.KeyCode.N then
+			NoclipEnabled = not NoclipEnabled
+			FireGameRemote(NoclipEnabled and "NoClip" or "UnNoClip")
+			NoclipBtn.Text = "Noclip [N]: " .. (NoclipEnabled and "AÇIK" or "KAPALI")
+			Notify("Noclip " .. (NoclipEnabled and "açıldı" or "kapandı"))
+		elseif input.KeyCode == Enum.KeyCode.G then
+			FlyEnabled = not FlyEnabled
+			FireGameRemote(FlyEnabled and "StartFly" or "StopFly")
+			FlyBtn.Text = "Fly [G]: " .. (FlyEnabled and "AÇIK" or "KAPALI")
+			Notify("Fly " .. (FlyEnabled and "açıldı" or "kapandı"))
+		elseif input.KeyCode == Enum.KeyCode.R then
+			local hum = GetHumanoid(LocalPlayer)
+			if hum then hum.Health = 0 end
+		end
 	end
 end)
+
+-- Başlangıç
+LoadConfig()
+ApplyPaletteByIndex(Config.PaletteIndex)
+syncCustomAccent()
+workspace.CurrentCamera.FieldOfView = Config.FOV
+Notify("Utku Mega Hub v3 hazır!")
