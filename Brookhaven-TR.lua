@@ -81,6 +81,20 @@ local Palettes = {
 	},
 }
 
+local function ResolveDefaultBGAsset()
+	if type(isfile) == "function" and type(getcustomasset) == "function" then
+		local ok, asset = pcall(function()
+			if isfile("UtkuMegaHub_bg.png") then
+				return getcustomasset("UtkuMegaHub_bg.png")
+			end
+		end)
+		if ok and type(asset) == "string" and asset ~= "" then
+			return asset
+		end
+	end
+	return "rbxassetid://18130106154"
+end
+
 local Config = {
 	PaletteIndex = 1,
 	CustomAccent = {212, 194, 158},
@@ -91,6 +105,7 @@ local Config = {
 	FOV = 70,
 	LockMovement = false,
 	KeybindsEnabled = true,
+	BGAsset = "rbxassetid://18130106154",
 }
 
 local Theme = {
@@ -102,7 +117,7 @@ local Theme = {
 	Hover = Palettes[1].Hover,
 	Text = Palettes[1].Text,
 	Muted = Color3.fromRGB(175, 170, 160),
-	BGImageAsset = "rbxassetid://18130106154",
+	BGImageAsset = ResolveDefaultBGAsset(),
 }
 
 local ThemedFrames, ThemedHeaders, ThemedButtons, ThemedAccents, ThemedStrokes = {}, {}, {}, {}, {}
@@ -286,7 +301,7 @@ HeaderTitle.Parent = Header
 HeaderTitle.Size = UDim2.new(1, -150, 1, 0)
 HeaderTitle.Position = UDim2.new(0, 14, 0, 0)
 HeaderTitle.BackgroundTransparency = 1
-HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v3"
+HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v3.1"
 HeaderTitle.Font = Enum.Font.GothamBold
 HeaderTitle.TextSize = 14
 HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -346,7 +361,10 @@ TabLayout.Padding = UDim.new(0, 5)
 
 local TabPad = Instance.new("UIPadding")
 TabPad.Parent = TabScroll
-TabPad.PaddingTop, TabPad.PaddingBottom, TabPad.PaddingLeft, TabPad.PaddingRight = 6, 6, 6, 6
+TabPad.PaddingTop = UDim.new(0, 6)
+TabPad.PaddingBottom = UDim.new(0, 6)
+TabPad.PaddingLeft = UDim.new(0, 6)
+TabPad.PaddingRight = UDim.new(0, 6)
 
 local ContentArea = Instance.new("Frame")
 ContentArea.Parent = MainFrame
@@ -419,7 +437,10 @@ local function CreateTab(name)
 
 	local Pad = Instance.new("UIPadding")
 	Pad.Parent = Container
-	Pad.PaddingTop, Pad.PaddingBottom, Pad.PaddingLeft, Pad.PaddingRight = 8, 8, 8, 8
+	Pad.PaddingTop = UDim.new(0, 8)
+	Pad.PaddingBottom = UDim.new(0, 8)
+	Pad.PaddingLeft = UDim.new(0, 8)
+	Pad.PaddingRight = UDim.new(0, 8)
 
 	TabBtn.MouseButton1Click:Connect(function()
 		ActiveTabBtn = TabBtn
@@ -627,7 +648,10 @@ PList.Padding = UDim.new(0, 4)
 
 local PPad = Instance.new("UIPadding")
 PPad.Parent = PlayersScroll
-PPad.PaddingTop, PPad.PaddingBottom, PPad.PaddingLeft, PPad.PaddingRight = 6, 6, 6, 6
+PPad.PaddingTop = UDim.new(0, 6)
+PPad.PaddingBottom = UDim.new(0, 6)
+PPad.PaddingLeft = UDim.new(0, 6)
+PPad.PaddingRight = UDim.new(0, 6)
 
 local function RefreshPlayerList()
 	for _, child in ipairs(PlayersScroll:GetChildren()) do
@@ -1007,6 +1031,37 @@ CreateButton(ServerTab, "Başka Sunucuya Geç (Server Hop)", function()
 end)
 
 -- ==================== 6. TEMA PALETİ ====================
+CreateInfoLabel(ThemeTab, "Arka Plan Asset ID (pin.it çalışmaz, Roblox ID gir):", 22)
+local BGBox = Instance.new("TextBox")
+BGBox.Parent = ThemeTab
+BGBox.Size = UDim2.new(1, 0, 0, 28)
+BGBox.BackgroundTransparency = 0.15
+BGBox.BorderSizePixel = 0
+BGBox.PlaceholderText = "Örn: 18130106154 veya rbxassetid://..."
+BGBox.Text = tostring(Config.BGAsset)
+BGBox.TextColor3 = Theme.Text
+BGBox.PlaceholderColor3 = Theme.Muted
+BGBox.Font = Enum.Font.Gotham
+BGBox.TextSize = 11
+BGBox.ClearTextOnFocus = false
+BGBox.ZIndex = 4
+AddCorner(BGBox, 7)
+table.insert(ThemedHeaders, BGBox)
+
+CreateButton(ThemeTab, "Arka Plan ID Uygula", function()
+	local raw = string.gsub(BGBox.Text, "^%s*(.-)%s*$", "%1")
+	if raw == "" then return end
+	local asset = string.match(raw, "^rbxassetid://") and raw or ("rbxassetid://" .. tostring(string.match(raw, "%d+") or ""))
+	if asset ~= "rbxassetid://" then
+		Config.BGAsset = asset
+		Theme.BGImageAsset = asset
+		BGImage.Image = asset
+		Notify("Arka plan güncellendi")
+	else
+		Notify("Geçerli bir Asset ID gir")
+	end
+end)
+
 CreateInfoLabel(ThemeTab, "Hazır Paletler:", 22)
 local rSlider, gSlider, bSlider
 
@@ -1055,6 +1110,11 @@ CreateButton(ConfigTab, "Ayarları Yükle (JSON)", function()
 	if LoadConfig() then
 		ApplyPaletteByIndex(Config.PaletteIndex)
 		syncCustomAccent()
+		if Config.BGAsset then
+			Theme.BGImageAsset = Config.BGAsset
+			BGImage.Image = Config.BGAsset
+			BGBox.Text = Config.BGAsset
+		end
 		if BGImage then BGImage.ImageTransparency = Config.BGTransparency / 100 end
 		if BGOverlay then BGOverlay.BackgroundTransparency = Config.OverlayTransparency / 100 end
 		workspace.CurrentCamera.FieldOfView = Config.FOV
@@ -1086,7 +1146,10 @@ AboutLayout.Padding = UDim.new(0, 10)
 
 local AboutPad = Instance.new("UIPadding")
 AboutPad.Parent = AboutCard
-AboutPad.PaddingTop, AboutPad.PaddingBottom, AboutPad.PaddingLeft, AboutPad.PaddingRight = 14, 12, 12, 12
+AboutPad.PaddingTop = UDim.new(0, 14)
+AboutPad.PaddingBottom = UDim.new(0, 12)
+AboutPad.PaddingLeft = UDim.new(0, 12)
+AboutPad.PaddingRight = UDim.new(0, 12)
 
 local AboutLabel = Instance.new("TextLabel")
 AboutLabel.Parent = AboutCard
@@ -1144,5 +1207,10 @@ end)
 LoadConfig()
 ApplyPaletteByIndex(Config.PaletteIndex)
 syncCustomAccent()
+if Config.BGAsset then
+	Theme.BGImageAsset = Config.BGAsset
+	BGImage.Image = Config.BGAsset
+	BGBox.Text = Config.BGAsset
+end
 workspace.CurrentCamera.FieldOfView = Config.FOV
-Notify("Utku Mega Hub v3 hazır!")
+Notify("Utku Mega Hub v3.1 hazır!")
