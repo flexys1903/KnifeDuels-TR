@@ -27,9 +27,12 @@ ScreenGui.DisplayOrder = 999999
 
 local guiParentSet = false
 pcall(function()
-	if gethui then
-		ScreenGui.Parent = gethui()
-		guiParentSet = true
+	if type(gethui) == "function" then
+		local hui = gethui()
+		if hui then
+			ScreenGui.Parent = hui
+			guiParentSet = true
+		end
 	end
 end)
 if not guiParentSet then
@@ -174,7 +177,7 @@ end
 -- 1. KÜÇÜK MENÜ (ATATÜRK İMZASI)
 local ToggleBtn = Instance.new("TextButton"); ToggleBtn.Name = "ToggleBtn"; ToggleBtn.Parent = ScreenGui
 ToggleBtn.Position = UDim2.new(0.03, 0, 0.45, 0); ToggleBtn.Size = UDim2.new(0, 114, 0, 48)
-ToggleBtn.Font = Enum.Font.GothamBold; ToggleBtn.Text = "MEGA v6.1"; ToggleBtn.TextSize = 12
+ToggleBtn.Font = Enum.Font.GothamBold; ToggleBtn.Text = "MEGA v6.2"; ToggleBtn.TextSize = 12
 ToggleBtn.Active = true; ToggleBtn.Draggable = true; ToggleBtn.ClipsDescendants = true; ToggleBtn.ZIndex = 110
 AddCorner(ToggleBtn, 10); AddStroke(ToggleBtn, Theme.Accent, 1.2, 0.25)
 table.insert(ThemedHeaders, ToggleBtn); table.insert(ThemedAccents, ToggleBtn)
@@ -205,7 +208,7 @@ BGOverlay.BackgroundTransparency = Config.OverlayTransparency / 100; BGOverlay.B
 
 local Header = Instance.new("Frame"); Header.Parent = MainFrame; Header.Size = UDim2.new(1, 0, 0, 42); Header.BorderSizePixel = 0; Header.ZIndex = 24; AddCorner(Header, 12); table.insert(ThemedHeaders, Header)
 local HeaderFiller = Instance.new("Frame"); HeaderFiller.Parent = Header; HeaderFiller.Position = UDim2.new(0, 0, 0.5, 0); HeaderFiller.Size = UDim2.new(1, 0, 0.5, 0); HeaderFiller.BorderSizePixel = 0; HeaderFiller.ZIndex = 24; table.insert(ThemedHeaders, HeaderFiller)
-local HeaderTitle = Instance.new("TextLabel"); HeaderTitle.Parent = Header; HeaderTitle.Size = UDim2.new(1, -155, 1, 0); HeaderTitle.Position = UDim2.new(0, 14, 0, 0); HeaderTitle.BackgroundTransparency = 1; HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v6.1"; HeaderTitle.Font = Enum.Font.GothamBold; HeaderTitle.TextSize = 13; HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left; HeaderTitle.ZIndex = 25; table.insert(ThemedAccents, HeaderTitle)
+local HeaderTitle = Instance.new("TextLabel"); HeaderTitle.Parent = Header; HeaderTitle.Size = UDim2.new(1, -155, 1, 0); HeaderTitle.Position = UDim2.new(0, 14, 0, 0); HeaderTitle.BackgroundTransparency = 1; HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v6.2"; HeaderTitle.Font = Enum.Font.GothamBold; HeaderTitle.TextSize = 13; HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left; HeaderTitle.ZIndex = 25; table.insert(ThemedAccents, HeaderTitle)
 local StatusPill = Instance.new("TextLabel"); StatusPill.Parent = Header; StatusPill.Size = UDim2.new(0, 96, 0, 22); StatusPill.Position = UDim2.new(1, -138, 0.5, -11); StatusPill.BackgroundTransparency = 1; StatusPill.Text = "60 FPS | 0ms"; StatusPill.Font = Enum.Font.GothamSemibold; StatusPill.TextSize = 11; StatusPill.ZIndex = 25; table.insert(ThemedAccents, StatusPill)
 local CloseBtn = Instance.new("TextButton"); CloseBtn.Parent = Header; CloseBtn.Size = UDim2.new(0, 28, 0, 28); CloseBtn.Position = UDim2.new(1, -36, 0.5, -14); CloseBtn.Text = "×"; CloseBtn.Font = Enum.Font.GothamBold; CloseBtn.TextSize = 18; CloseBtn.BorderSizePixel = 0; CloseBtn.ZIndex = 26; AddCorner(CloseBtn, 7); table.insert(ThemedButtons, CloseBtn)
 CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false end)
@@ -680,4 +683,4 @@ pcall(function()
 end)
 SigBox.Text = Config.SignatureAsset; FileBox.Text = Config.LocalFileName; workspace.CurrentCamera.FieldOfView = Config.FOV
 MainFrame.Visible = true
-Notify("Utku Mega Hub v6.1 hazır!")
+Notify("Utku Mega Hub v6.2 hazır!")
