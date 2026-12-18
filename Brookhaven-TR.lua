@@ -30,6 +30,7 @@ local BTN_COLOR = Color3.fromRGB(50, 50, 54)
 local BTN_HOVER = Color3.fromRGB(64, 64, 69)
 local TEXT_COLOR = Color3.fromRGB(245, 240, 232)
 local MUTED_TEXT = Color3.fromRGB(175, 170, 160)
+local BG_IMAGE_ASSET = "rbxassetid://18130106154"
 
 local function AddCorner(instance, radius)
 	local corner = Instance.new("UICorner")
@@ -168,8 +169,32 @@ MainFrame.Position = UDim2.new(0.5, -205, 0.5, -170)
 MainFrame.Size = UDim2.new(0, 410, 0, 340)
 MainFrame.Active = true
 MainFrame.Draggable = true
+MainFrame.ClipsDescendants = true
 AddCorner(MainFrame, 12)
 AddStroke(MainFrame, BEIGE_ACCENT, 1.2, 0.45)
+
+-- Arka Plan Görseli (Hafif Şeffaf)
+local BGImage = Instance.new("ImageLabel")
+BGImage.Name = "BGImage"
+BGImage.Parent = MainFrame
+BGImage.Size = UDim2.new(1, 0, 1, 0)
+BGImage.Position = UDim2.new(0, 0, 0, 0)
+BGImage.BackgroundTransparency = 1
+BGImage.Image = BG_IMAGE_ASSET
+BGImage.ImageTransparency = 0.78
+BGImage.ScaleType = Enum.ScaleType.Crop
+BGImage.ZIndex = 0
+
+-- Karartma Katmanı (Okunabilirlik için)
+local BGOverlay = Instance.new("Frame")
+BGOverlay.Name = "BGOverlay"
+BGOverlay.Parent = MainFrame
+BGOverlay.Size = UDim2.new(1, 0, 1, 0)
+BGOverlay.Position = UDim2.new(0, 0, 0, 0)
+BGOverlay.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
+BGOverlay.BackgroundTransparency = 0.42
+BGOverlay.BorderSizePixel = 0
+BGOverlay.ZIndex = 1
 
 local Header = Instance.new("Frame")
 Header.Name = "Header"
@@ -177,6 +202,7 @@ Header.Parent = MainFrame
 Header.BackgroundColor3 = HEADER_COLOR
 Header.BorderSizePixel = 0
 Header.Size = UDim2.new(1, 0, 0, 42)
+Header.ZIndex = 2
 AddCorner(Header, 12)
 
 local HeaderFiller = Instance.new("Frame")
@@ -185,6 +211,7 @@ HeaderFiller.BackgroundColor3 = HEADER_COLOR
 HeaderFiller.BorderSizePixel = 0
 HeaderFiller.Position = UDim2.new(0, 0, 0.5, 0)
 HeaderFiller.Size = UDim2.new(1, 0, 0.5, 0)
+HeaderFiller.ZIndex = 2
 
 local HeaderTitle = Instance.new("TextLabel")
 HeaderTitle.Parent = Header
@@ -196,6 +223,7 @@ HeaderTitle.TextColor3 = BEIGE_ACCENT
 HeaderTitle.Font = Enum.Font.GothamBold
 HeaderTitle.TextSize = 14
 HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
+HeaderTitle.ZIndex = 3
 
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Parent = Header
@@ -206,6 +234,7 @@ CloseBtn.Text = "×"
 CloseBtn.TextColor3 = TEXT_COLOR
 CloseBtn.Font = Enum.Font.GothamBold
 CloseBtn.TextSize = 18
+CloseBtn.ZIndex = 3
 AddCorner(CloseBtn, 7)
 
 CloseBtn.MouseButton1Click:Connect(function()
@@ -220,9 +249,11 @@ end)
 local TabBar = Instance.new("Frame")
 TabBar.Parent = MainFrame
 TabBar.BackgroundColor3 = HEADER_COLOR
+TabBar.BackgroundTransparency = 0.18
 TabBar.BorderSizePixel = 0
 TabBar.Position = UDim2.new(0, 8, 0, 50)
 TabBar.Size = UDim2.new(0, 112, 1, -58)
+TabBar.ZIndex = 2
 AddCorner(TabBar, 10)
 
 local TabListLayout = Instance.new("UIListLayout")
@@ -239,9 +270,11 @@ TabPadding.PaddingRight = UDim.new(0, 6)
 local ContentArea = Instance.new("Frame")
 ContentArea.Parent = MainFrame
 ContentArea.BackgroundColor3 = Color3.fromRGB(43, 43, 46)
+ContentArea.BackgroundTransparency = 0.25
 ContentArea.BorderSizePixel = 0
 ContentArea.Position = UDim2.new(0, 128, 0, 50)
 ContentArea.Size = UDim2.new(1, -136, 1, -58)
+ContentArea.ZIndex = 2
 AddCorner(ContentArea, 10)
 
 local Tabs = {}
@@ -256,6 +289,7 @@ local function CreateTab(name)
 	TabBtn.TextColor3 = TEXT_COLOR
 	TabBtn.Font = Enum.Font.GothamSemibold
 	TabBtn.TextSize = 12
+	TabBtn.ZIndex = 3
 	AddCorner(TabBtn, 7)
 
 	local Container = Instance.new("ScrollingFrame")
@@ -268,6 +302,7 @@ local function CreateTab(name)
 	Container.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	Container.ScrollBarThickness = 4
 	Container.ScrollBarImageColor3 = BEIGE_SOFT
+	Container.ZIndex = 3
 
 	local UIList = Instance.new("UIListLayout")
 	UIList.Parent = Container
@@ -308,11 +343,13 @@ local function CreateButton(parent, text, callback)
 	btn.Parent = parent
 	btn.Size = UDim2.new(1, 0, 0, 32)
 	btn.BackgroundColor3 = BTN_COLOR
+	btn.BackgroundTransparency = 0.12
 	btn.BorderSizePixel = 0
 	btn.Text = text
 	btn.TextColor3 = BEIGE_ACCENT
 	btn.Font = Enum.Font.GothamSemibold
 	btn.TextSize = 12
+	btn.ZIndex = 4
 	AddCorner(btn, 7)
 	AddStroke(btn, BEIGE_ACCENT, 1, 0.78)
 
@@ -337,6 +374,7 @@ local function CreateInfoLabel(parent, text, height)
 	lbl.TextSize = 11
 	lbl.TextWrapped = true
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 4
 	return lbl
 end
 
@@ -370,92 +408,6 @@ local function ExtractAssetIdFromUrl(urlStr)
 	return idMatch and tonumber(idMatch) or nil
 end
 
-local function CopyAvatarViaRemotes(targetPlayer)
-	if not targetPlayer then
-		SelectedLabel.Text = "  Önce bir oyuncu seçin!"
-		return
-	end
-
-	local targetChar = targetPlayer.Character
-	if not targetChar then
-		SelectedLabel.Text = "  Hedef karakter yüklenmedi!"
-		return
-	end
-
-	local triedCount = 0
-	local successCount = 0
-
-	-- 1. Tişört ID'si
-	local shirt = targetChar:FindFirstChildOfClass("Shirt")
-	local shirtId = shirt and ExtractAssetIdFromUrl(shirt.ShirtTemplate)
-	if shirtId then
-		triedCount += 1
-		local ok = FireGameRemote("WearShirt", shirtId)
-		if not ok then
-			ok = FireGameRemote("Wear", shirtId)
-		end
-		if ok then successCount += 1 end
-		print("[AvatarCopy] ShirtId:", shirtId, "-> ok:", tostring(ok))
-	end
-
-	-- 2. Pantolon ID'si
-	local pants = targetChar:FindFirstChildOfClass("Pants")
-	local pantsId = pants and ExtractAssetIdFromUrl(pants.PantsTemplate)
-	if pantsId then
-		triedCount += 1
-		local ok = FireGameRemote("WearPants", pantsId)
-		if not ok then
-			ok = FireGameRemote("Wear", pantsId)
-		end
-		if ok then successCount += 1 end
-		print("[AvatarCopy] PantsId:", pantsId, "-> ok:", tostring(ok))
-	end
-
-	-- 3. Ten Rengi (BodyColors)
-	local bc = targetChar:FindFirstChildOfClass("BodyColors")
-	if bc then
-		triedCount += 1
-		local ok = FireGameRemote("ChangeBodyColor", bc.TorsoColor3)
-		if ok then successCount += 1 end
-		print("[AvatarCopy] TorsoColor -> ok:", tostring(ok))
-	end
-
-	-- 4. Aksesuarlar (Accessory -> Handle -> MeshId / SpecialMesh / StringValue AssetId)
-	for _, acc in ipairs(targetChar:GetChildren()) do
-		if acc:IsA("Accessory") then
-			local accId = nil
-			for _, desc in ipairs(acc:GetDescendants()) do
-				if desc:IsA("StringValue") or desc:IsA("IntValue") or desc:IsA("NumberValue") then
-					local valNum = tonumber(tostring(desc.Value))
-					if valNum and valNum > 1000 then
-						accId = valNum
-						break
-					end
-				elseif desc:IsA("SpecialMesh") and type(desc.MeshId) == "string" then
-					accId = ExtractAssetIdFromUrl(desc.MeshId)
-					if accId then break end
-				elseif desc:IsA("MeshPart") and type(desc.MeshId) == "string" then
-					accId = ExtractAssetIdFromUrl(desc.MeshId)
-					if accId then break end
-				end
-			end
-
-			if accId then
-				triedCount += 1
-				local ok = FireGameRemote("Wear", accId)
-				if ok then successCount += 1 end
-				print("[AvatarCopy] Accessory:", acc.Name, "ID:", accId, "-> ok:", tostring(ok))
-			end
-		end
-	end
-
-	if triedCount == 0 then
-		SelectedLabel.Text = "  Kopyalanabilir ID bulunamadı!"
-	else
-		SelectedLabel.Text = "  Avatar denendi (" .. tostring(successCount) .. "/" .. tostring(triedCount) .. " çağrı)"
-	end
-end
-
 -- SEKMELERİ OLUŞTUR
 local TargetTab = CreateTab("Oyuncu Seç")
 local ToolsTab = CreateTab("İşlemler")
@@ -481,22 +433,26 @@ local SelectedLabel = Instance.new("TextLabel")
 SelectedLabel.Parent = TargetTab
 SelectedLabel.Size = UDim2.new(1, 0, 0, 26)
 SelectedLabel.BackgroundColor3 = HEADER_COLOR
+SelectedLabel.BackgroundTransparency = 0.2
 SelectedLabel.BorderSizePixel = 0
 SelectedLabel.Text = "  Seçilen Oyuncu: Yok"
 SelectedLabel.TextColor3 = BEIGE_ACCENT
 SelectedLabel.Font = Enum.Font.GothamBold
 SelectedLabel.TextSize = 12
 SelectedLabel.TextXAlignment = Enum.TextXAlignment.Left
+SelectedLabel.ZIndex = 4
 AddCorner(SelectedLabel, 7)
 
 local PlayersScroll = Instance.new("ScrollingFrame")
 PlayersScroll.Parent = TargetTab
 PlayersScroll.Size = UDim2.new(1, 0, 0, 175)
 PlayersScroll.BackgroundColor3 = HEADER_COLOR
+PlayersScroll.BackgroundTransparency = 0.25
 PlayersScroll.BorderSizePixel = 0
 PlayersScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 PlayersScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 PlayersScroll.ScrollBarThickness = 3
+PlayersScroll.ZIndex = 4
 AddCorner(PlayersScroll, 8)
 
 local PList = Instance.new("UIListLayout")
@@ -524,12 +480,14 @@ local function RefreshPlayerList()
 			pBtn.Parent = PlayersScroll
 			pBtn.Size = UDim2.new(1, 0, 0, 28)
 			pBtn.BackgroundColor3 = isSelected and BEIGE_ACCENT or BTN_COLOR
+			pBtn.BackgroundTransparency = isSelected and 0 or 0.12
 			pBtn.BorderSizePixel = 0
 			pBtn.Text = (isSelected and "✓ " or "") .. plr.DisplayName .. " (@" .. plr.Name .. ")"
 			pBtn.TextColor3 = isSelected and HEADER_COLOR or TEXT_COLOR
 			pBtn.Font = Enum.Font.GothamSemibold
 			pBtn.TextSize = 11
 			pBtn.TextTruncate = Enum.TextTruncate.AtEnd
+			pBtn.ZIndex = 5
 			AddCorner(pBtn, 6)
 
 			pBtn.MouseButton1Click:Connect(function()
@@ -611,6 +569,68 @@ local function SetFlyState(enabled)
 			FlyBtn.Text = "Fly: KAPALI"
 		end
 	end
+end
+
+local function CopyAvatarViaRemotes(targetPlayer)
+	if not targetPlayer then
+		SelectedLabel.Text = "  Önce bir oyuncu seçin!"
+		return
+	end
+
+	local okDirect, resDirect = FireGameRemote("ChangePlayerToAvatar", targetPlayer.UserId)
+	print("[AvatarCopy] ChangePlayerToAvatar(UserId):", tostring(okDirect), tostring(resDirect))
+	if okDirect and resDirect ~= false then
+		SelectedLabel.Text = "  Avatar kopyalandı: " .. targetPlayer.Name
+		return
+	end
+
+	local okInfo, appInfo = FireGameRemote("GetCharacterAppearanceInfo", targetPlayer.UserId)
+	print("[AvatarCopy] GetCharacterAppearanceInfo:", tostring(okInfo), typeof(appInfo))
+	if okInfo and appInfo then
+		local okUpd = FireGameRemote("UpdateCharacterAppearance", appInfo)
+		print("[AvatarCopy] UpdateCharacterAppearance:", tostring(okUpd))
+		if okUpd then
+			SelectedLabel.Text = "  Avatar güncellendi: " .. targetPlayer.Name
+			return
+		end
+	end
+
+	local targetChar = targetPlayer.Character
+	if not targetChar then
+		SelectedLabel.Text = "  Hedef karakter yüklenmedi!"
+		return
+	end
+
+	local triedCount = 0
+	local successCount = 0
+
+	local shirt = targetChar:FindFirstChildOfClass("Shirt")
+	local shirtId = shirt and ExtractAssetIdFromUrl(shirt.ShirtTemplate)
+	if shirtId then
+		triedCount += 1
+		local ok = FireGameRemote("WearShirt", shirtId) or FireGameRemote("Wear", shirtId)
+		if ok then successCount += 1 end
+		print("[AvatarCopy] ShirtId:", shirtId, "->", tostring(ok))
+	end
+
+	local pants = targetChar:FindFirstChildOfClass("Pants")
+	local pantsId = pants and ExtractAssetIdFromUrl(pants.PantsTemplate)
+	if pantsId then
+		triedCount += 1
+		local ok = FireGameRemote("WearPants", pantsId) or FireGameRemote("Wear", pantsId)
+		if ok then successCount += 1 end
+		print("[AvatarCopy] PantsId:", pantsId, "->", tostring(ok))
+	end
+
+	local bc = targetChar:FindFirstChildOfClass("BodyColors")
+	if bc then
+		triedCount += 1
+		local ok = FireGameRemote("ChangeBodyColor", bc.TorsoColor3)
+		if ok then successCount += 1 end
+		print("[AvatarCopy] BodyColor ->", tostring(ok))
+	end
+
+	SelectedLabel.Text = "  Parça denendi (" .. tostring(successCount) .. "/" .. tostring(triedCount) .. ")"
 end
 
 local function LogRemotes()
@@ -818,7 +838,9 @@ local AboutCard = Instance.new("Frame")
 AboutCard.Parent = AboutTab
 AboutCard.Size = UDim2.new(1, 0, 0, 225)
 AboutCard.BackgroundColor3 = HEADER_COLOR
+AboutCard.BackgroundTransparency = 0.2
 AboutCard.BorderSizePixel = 0
+AboutCard.ZIndex = 4
 AddCorner(AboutCard, 10)
 
 local AboutLayout = Instance.new("UIListLayout")
@@ -841,12 +863,14 @@ AboutLabel.Text = "Roblox: AMATOR_TURK"
 AboutLabel.TextColor3 = BEIGE_ACCENT
 AboutLabel.Font = Enum.Font.GothamBold
 AboutLabel.TextSize = 14
+AboutLabel.ZIndex = 5
 
 local AvatarImage = Instance.new("ImageLabel")
 AvatarImage.Parent = AboutCard
 AvatarImage.Size = UDim2.new(0, 96, 0, 96)
 AvatarImage.BackgroundColor3 = BTN_COLOR
 AvatarImage.BorderSizePixel = 0
+AvatarImage.ZIndex = 5
 AddCorner(AvatarImage, 48)
 AddStroke(AvatarImage, BEIGE_ACCENT, 1.5, 0.25)
 
@@ -874,6 +898,7 @@ IGButton.Text = "Instagram: @utku.ss (Kopyala)"
 IGButton.TextColor3 = BEIGE_ACCENT
 IGButton.Font = Enum.Font.GothamSemibold
 IGButton.TextSize = 12
+IGButton.ZIndex = 5
 AddCorner(IGButton, 7)
 AddStroke(IGButton, BEIGE_ACCENT, 1, 0.7)
 
