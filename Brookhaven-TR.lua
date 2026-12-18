@@ -180,7 +180,7 @@ end
 -- 1. KÜÇÜK MENÜ (ATATÜRK İMZASI)
 local ToggleBtn = Instance.new("TextButton"); ToggleBtn.Name = "ToggleBtn"; ToggleBtn.Parent = ScreenGui
 ToggleBtn.Position = UDim2.new(0.03, 0, 0.45, 0); ToggleBtn.Size = UDim2.new(0, 114, 0, 48)
-ToggleBtn.Font = Enum.Font.GothamBold; ToggleBtn.Text = "MEGA v6.3"; ToggleBtn.TextSize = 12
+ToggleBtn.Font = Enum.Font.GothamBold; ToggleBtn.Text = "MEGA v6.4"; ToggleBtn.TextSize = 12
 ToggleBtn.Active = true; ToggleBtn.Draggable = true; ToggleBtn.ClipsDescendants = true; ToggleBtn.ZIndex = 110
 AddCorner(ToggleBtn, 10); AddStroke(ToggleBtn, Theme.Accent, 1.2, 0.25)
 table.insert(ThemedHeaders, ToggleBtn); table.insert(ThemedAccents, ToggleBtn)
@@ -211,7 +211,7 @@ BGOverlay.BackgroundTransparency = Config.OverlayTransparency / 100; BGOverlay.B
 
 local Header = Instance.new("Frame"); Header.Parent = MainFrame; Header.Size = UDim2.new(1, 0, 0, 42); Header.BorderSizePixel = 0; Header.ZIndex = 24; AddCorner(Header, 12); table.insert(ThemedHeaders, Header)
 local HeaderFiller = Instance.new("Frame"); HeaderFiller.Parent = Header; HeaderFiller.Position = UDim2.new(0, 0, 0.5, 0); HeaderFiller.Size = UDim2.new(1, 0, 0.5, 0); HeaderFiller.BorderSizePixel = 0; HeaderFiller.ZIndex = 24; table.insert(ThemedHeaders, HeaderFiller)
-local HeaderTitle = Instance.new("TextLabel"); HeaderTitle.Parent = Header; HeaderTitle.Size = UDim2.new(1, -155, 1, 0); HeaderTitle.Position = UDim2.new(0, 14, 0, 0); HeaderTitle.BackgroundTransparency = 1; HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v6.3"; HeaderTitle.Font = Enum.Font.GothamBold; HeaderTitle.TextSize = 13; HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left; HeaderTitle.ZIndex = 25; table.insert(ThemedAccents, HeaderTitle)
+local HeaderTitle = Instance.new("TextLabel"); HeaderTitle.Parent = Header; HeaderTitle.Size = UDim2.new(1, -155, 1, 0); HeaderTitle.Position = UDim2.new(0, 14, 0, 0); HeaderTitle.BackgroundTransparency = 1; HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v6.4"; HeaderTitle.Font = Enum.Font.GothamBold; HeaderTitle.TextSize = 13; HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left; HeaderTitle.ZIndex = 25; table.insert(ThemedAccents, HeaderTitle)
 local StatusPill = Instance.new("TextLabel"); StatusPill.Parent = Header; StatusPill.Size = UDim2.new(0, 96, 0, 22); StatusPill.Position = UDim2.new(1, -138, 0.5, -11); StatusPill.BackgroundTransparency = 1; StatusPill.Text = "60 FPS | 0ms"; StatusPill.Font = Enum.Font.GothamSemibold; StatusPill.TextSize = 11; StatusPill.ZIndex = 25; table.insert(ThemedAccents, StatusPill)
 local CloseBtn = Instance.new("TextButton"); CloseBtn.Parent = Header; CloseBtn.Size = UDim2.new(0, 28, 0, 28); CloseBtn.Position = UDim2.new(1, -36, 0.5, -14); CloseBtn.Text = "×"; CloseBtn.Font = Enum.Font.GothamBold; CloseBtn.TextSize = 18; CloseBtn.BorderSizePixel = 0; CloseBtn.ZIndex = 26; AddCorner(CloseBtn, 7); table.insert(ThemedButtons, CloseBtn)
 CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false end)
@@ -343,7 +343,7 @@ CreateButton(TargetTab, "Listeyi Manuel Yenile", RefreshPlayerList); RefreshPlay
 Players.PlayerAdded:Connect(RefreshPlayerList)
 Players.PlayerRemoving:Connect(function(plr) if SelectedTarget == plr then SelectedTarget = nil; SelectedLabel.Text = "  Seçilen Oyuncu: Yok" end; RefreshPlayerList() end)
 
--- ==================== 0.5 AVATAR KOPYALA (R6 + WELD FIX + JSON) ====================
+-- ==================== 0.5 AVATAR KOPYALA (R6 & R15 + WELD FIX + JSON) ====================
 local CLONE_JSON_PATH = "luex/clone.json"
 local CloneState = {
 	TargetName = tostring(env.targetName or "tranmyAAmac"),
@@ -353,7 +353,6 @@ local CloneState = {
 	CachedUserId = nil,
 	CachedAppearance = nil,
 	CachedDescription = nil,
-	JsonWarned = false,
 }
 
 local function cloneGetUserId(name)
@@ -453,7 +452,10 @@ local function cloneForceWeld(accessory, char)
 	local preferred = {
 		"HatAttachment", "HairAttachment", "FaceFrontAttachment", "FaceCenterAttachment",
 		"NeckAttachment", "BodyFrontAttachment", "BodyBackAttachment",
-		"LeftShoulderAttachment", "RightShoulderAttachment", "WaistFrontAttachment", "WaistBackAttachment",
+		"LeftShoulderAttachment", "RightShoulderAttachment",
+		"LeftGripAttachment", "RightGripAttachment",
+		"WaistFrontAttachment", "WaistBackAttachment", "WaistCenterAttachment",
+		"LeftFootAttachment", "RightFootAttachment",
 	}
 	local accAttachment
 	for _, name in ipairs(preferred) do
@@ -492,12 +494,14 @@ local function cloneEnsureOnlineData(forceRefresh)
 	return true
 end
 local function cloneApplyFromOnline(char, humanoid, forceRefresh)
-	if humanoid.RigType ~= Enum.HumanoidRigType.R6 then
-		Notify("Avatar kopyalama R6 karakter gerektirir!")
-		return false
-	end
 	if not cloneEnsureOnlineData(forceRefresh) then return false end
 	cloneClearLook(char)
+	if CloneState.CachedDescription then
+		local okDesc = pcall(function() humanoid:ApplyDescription(CloneState.CachedDescription) end)
+		if not okDesc then
+			pcall(function() humanoid:ApplyDescriptionReset(CloneState.CachedDescription) end)
+		end
+	end
 	for _, v in ipairs(CloneState.CachedAppearance:GetChildren()) do
 		if v:IsA("Shirt") or v:IsA("Pants") or v:IsA("ShirtGraphic") or v:IsA("BodyColors") or v:IsA("CharacterMesh") or v.Name == "Animate" then
 			v:Clone().Parent = char
@@ -521,14 +525,11 @@ local function cloneApplyFromOnline(char, humanoid, forceRefresh)
 			end
 		end
 	end
-	Notify("Avatar kopyalandı (R6): " .. CloneState.TargetName)
+	local rigLabel = (humanoid.RigType == Enum.HumanoidRigType.R15) and "R15" or "R6"
+	Notify("Avatar kopyalandı (" .. rigLabel .. "): " .. CloneState.TargetName)
 	return true
 end
 local function cloneApplyFromJson(char, humanoid)
-	if humanoid.RigType ~= Enum.HumanoidRigType.R6 then
-		Notify("Avatar JSON yükleme R6 gerektirir!")
-		return false
-	end
 	local jsonDesc, data = cloneTryLoadFromJson()
 	if not jsonDesc then
 		Notify("Geçerli clone.json bulunamadı")
@@ -537,7 +538,8 @@ local function cloneApplyFromJson(char, humanoid)
 	cloneClearLook(char)
 	local okApply = pcall(function() humanoid:ApplyDescriptionReset(jsonDesc) end)
 	if not okApply then pcall(function() humanoid:ApplyDescription(jsonDesc) end) end
-	Notify("JSON avatar yüklendi: " .. ((data and data.target_name) or "unknown"))
+	local rigLabel = (humanoid.RigType == Enum.HumanoidRigType.R15) and "R15" or "R6"
+	Notify("JSON avatar yüklendi (" .. rigLabel .. "): " .. ((data and data.target_name) or "unknown"))
 	return true
 end
 local function applyCloneToCharacter(char, forceRefresh)
@@ -549,7 +551,7 @@ local function applyCloneToCharacter(char, forceRefresh)
 	cloneApplyFromOnline(char, humanoid, forceRefresh)
 end
 
-CreateInfoLabel(CloneTab, "R6 Avatar Kopyalama + Aksesuar Weld Fix + JSON (luex/clone.json)", 28)
+CreateInfoLabel(CloneTab, "R6 & R15 Avatar Kopyalama + Weld Fix + JSON (luex/clone.json)", 28)
 local CloneNameBox = Instance.new("TextBox"); CloneNameBox.Parent = CloneTab; CloneNameBox.Size = UDim2.new(1, 0, 0, 28); CloneNameBox.BackgroundTransparency = 0.15; CloneNameBox.BorderSizePixel = 0
 CloneNameBox.PlaceholderText = "Hedef Roblox kullanıcı adı..."; CloneNameBox.Text = CloneState.TargetName; CloneNameBox.TextColor3 = Theme.Text; CloneNameBox.PlaceholderColor3 = Theme.Muted; CloneNameBox.Font = Enum.Font.Gotham; CloneNameBox.TextSize = 11; CloneNameBox.ClearTextOnFocus = false; CloneNameBox.ZIndex = 26
 AddCorner(CloneNameBox, 7); table.insert(ThemedHeaders, CloneNameBox)
@@ -563,7 +565,7 @@ CreateButton(CloneTab, "Seçili Oyuncunun Adını Al", function()
 		Notify("Önce 'Oyuncu Seç' sekmesinden oyuncu seç!")
 	end
 end)
-CreateButton(CloneTab, "Avatarı Kopyala (R6)", function()
+CreateButton(CloneTab, "Avatarı Kopyala (R6 / R15)", function()
 	local name = string.gsub(CloneNameBox.Text, "^%s*(.-)%s*$", "%1")
 	if name == "" then Notify("Kullanıcı adı gir!"); return end
 	CloneState.TargetName = name
@@ -949,4 +951,4 @@ pcall(function()
 end)
 SigBox.Text = Config.SignatureAsset; FileBox.Text = Config.LocalFileName; workspace.CurrentCamera.FieldOfView = Config.FOV
 MainFrame.Visible = true
-Notify("Utku Mega Hub v6.3 hazır!")
+Notify("Utku Mega Hub v6.4 hazır!")
