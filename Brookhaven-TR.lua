@@ -11,6 +11,9 @@ local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
+-- Güvenli getgenv fallback
+local env = (type(getgenv) == "function" and getgenv()) or _G
+
 for _, parentService in ipairs({PlayerGui, game:GetService("CoreGui")}) do
 	pcall(function()
 		local existing = parentService:FindFirstChild("UtkuBrookhavenGUI")
@@ -177,7 +180,7 @@ end
 -- 1. KÜÇÜK MENÜ (ATATÜRK İMZASI)
 local ToggleBtn = Instance.new("TextButton"); ToggleBtn.Name = "ToggleBtn"; ToggleBtn.Parent = ScreenGui
 ToggleBtn.Position = UDim2.new(0.03, 0, 0.45, 0); ToggleBtn.Size = UDim2.new(0, 114, 0, 48)
-ToggleBtn.Font = Enum.Font.GothamBold; ToggleBtn.Text = "MEGA v6.2"; ToggleBtn.TextSize = 12
+ToggleBtn.Font = Enum.Font.GothamBold; ToggleBtn.Text = "MEGA v6.3"; ToggleBtn.TextSize = 12
 ToggleBtn.Active = true; ToggleBtn.Draggable = true; ToggleBtn.ClipsDescendants = true; ToggleBtn.ZIndex = 110
 AddCorner(ToggleBtn, 10); AddStroke(ToggleBtn, Theme.Accent, 1.2, 0.25)
 table.insert(ThemedHeaders, ToggleBtn); table.insert(ThemedAccents, ToggleBtn)
@@ -200,7 +203,7 @@ BGImage.BackgroundTransparency = 1; BGImage.Image = Theme.SignatureAsset; BGImag
 
 WatermarkSigLabel = Instance.new("TextLabel"); WatermarkSigLabel.Parent = MainFrame; WatermarkSigLabel.AnchorPoint = Vector2.new(1, 1)
 WatermarkSigLabel.Position = UDim2.new(1, -14, 1, -8); WatermarkSigLabel.Size = UDim2.new(0, 220, 0, 28); WatermarkSigLabel.BackgroundTransparency = 1
-WatermarkSigLabel.Text = "K. Atatürk  •  193∞"; WatermarkSigLabel.Font = Enum.Font.GothamBold Italic; WatermarkSigLabel.TextSize = 15; WatermarkSigLabel.TextTransparency = 0.55; WatermarkSigLabel.TextXAlignment = Enum.TextXAlignment.Right; WatermarkSigLabel.ZIndex = 23
+WatermarkSigLabel.Text = "K. Atatürk  •  193∞"; WatermarkSigLabel.Font = Enum.Font.GothamBold; WatermarkSigLabel.TextSize = 15; WatermarkSigLabel.TextTransparency = 0.55; WatermarkSigLabel.TextXAlignment = Enum.TextXAlignment.Right; WatermarkSigLabel.ZIndex = 23
 table.insert(ThemedAccents, WatermarkSigLabel)
 
 BGOverlay = Instance.new("Frame"); BGOverlay.Name = "BGOverlay"; BGOverlay.Parent = MainFrame; BGOverlay.Size = UDim2.new(1, 0, 1, 0)
@@ -208,7 +211,7 @@ BGOverlay.BackgroundTransparency = Config.OverlayTransparency / 100; BGOverlay.B
 
 local Header = Instance.new("Frame"); Header.Parent = MainFrame; Header.Size = UDim2.new(1, 0, 0, 42); Header.BorderSizePixel = 0; Header.ZIndex = 24; AddCorner(Header, 12); table.insert(ThemedHeaders, Header)
 local HeaderFiller = Instance.new("Frame"); HeaderFiller.Parent = Header; HeaderFiller.Position = UDim2.new(0, 0, 0.5, 0); HeaderFiller.Size = UDim2.new(1, 0, 0.5, 0); HeaderFiller.BorderSizePixel = 0; HeaderFiller.ZIndex = 24; table.insert(ThemedHeaders, HeaderFiller)
-local HeaderTitle = Instance.new("TextLabel"); HeaderTitle.Parent = Header; HeaderTitle.Size = UDim2.new(1, -155, 1, 0); HeaderTitle.Position = UDim2.new(0, 14, 0, 0); HeaderTitle.BackgroundTransparency = 1; HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v6.2"; HeaderTitle.Font = Enum.Font.GothamBold; HeaderTitle.TextSize = 13; HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left; HeaderTitle.ZIndex = 25; table.insert(ThemedAccents, HeaderTitle)
+local HeaderTitle = Instance.new("TextLabel"); HeaderTitle.Parent = Header; HeaderTitle.Size = UDim2.new(1, -155, 1, 0); HeaderTitle.Position = UDim2.new(0, 14, 0, 0); HeaderTitle.BackgroundTransparency = 1; HeaderTitle.Text = "Brookhaven RP  |  Utku Mega Hub v6.3"; HeaderTitle.Font = Enum.Font.GothamBold; HeaderTitle.TextSize = 13; HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left; HeaderTitle.ZIndex = 25; table.insert(ThemedAccents, HeaderTitle)
 local StatusPill = Instance.new("TextLabel"); StatusPill.Parent = Header; StatusPill.Size = UDim2.new(0, 96, 0, 22); StatusPill.Position = UDim2.new(1, -138, 0.5, -11); StatusPill.BackgroundTransparency = 1; StatusPill.Text = "60 FPS | 0ms"; StatusPill.Font = Enum.Font.GothamSemibold; StatusPill.TextSize = 11; StatusPill.ZIndex = 25; table.insert(ThemedAccents, StatusPill)
 local CloseBtn = Instance.new("TextButton"); CloseBtn.Parent = Header; CloseBtn.Size = UDim2.new(0, 28, 0, 28); CloseBtn.Position = UDim2.new(1, -36, 0.5, -14); CloseBtn.Text = "×"; CloseBtn.Font = Enum.Font.GothamBold; CloseBtn.TextSize = 18; CloseBtn.BorderSizePixel = 0; CloseBtn.ZIndex = 26; AddCorner(CloseBtn, 7); table.insert(ThemedButtons, CloseBtn)
 CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false end)
@@ -290,6 +293,7 @@ end
 
 -- SEKMELER
 local TargetTab = CreateTab("Oyuncu Seç")
+local CloneTab = CreateTab("Avatar Kopyala")
 local ToolsTab = CreateTab("İşlemler")
 local WorldTab = CreateTab("Araç & Dünya")
 local TPTab = CreateTab("Işınlanma")
@@ -338,6 +342,268 @@ SearchBox:GetPropertyChangedSignal("Text"):Connect(function() SearchQuery = Sear
 CreateButton(TargetTab, "Listeyi Manuel Yenile", RefreshPlayerList); RefreshPlayerList()
 Players.PlayerAdded:Connect(RefreshPlayerList)
 Players.PlayerRemoving:Connect(function(plr) if SelectedTarget == plr then SelectedTarget = nil; SelectedLabel.Text = "  Seçilen Oyuncu: Yok" end; RefreshPlayerList() end)
+
+-- ==================== 0.5 AVATAR KOPYALA (R6 + WELD FIX + JSON) ====================
+local CLONE_JSON_PATH = "luex/clone.json"
+local CloneState = {
+	TargetName = tostring(env.targetName or "tranmyAAmac"),
+	SaveJson = (env.saves == true),
+	LoadFromJson = (env.loadfiles == true),
+	AutoReload = false,
+	CachedUserId = nil,
+	CachedAppearance = nil,
+	CachedDescription = nil,
+	JsonWarned = false,
+}
+
+local function cloneGetUserId(name)
+	local id
+	local ok = pcall(function() id = Players:GetUserIdFromNameAsync(name) end)
+	return ok and id or nil
+end
+local function cloneGetAppearance(userId)
+	local app
+	local ok = pcall(function() app = Players:GetCharacterAppearanceAsync(userId) end)
+	return ok and app or nil
+end
+local function cloneGetDescription(userId)
+	local desc
+	local ok = pcall(function() desc = Players:GetHumanoidDescriptionFromUserId(userId) end)
+	return ok and desc or nil
+end
+local function cloneClearLook(char)
+	for _, v in ipairs(char:GetChildren()) do
+		if v:IsA("Accessory") or v:IsA("Shirt") or v:IsA("Pants") or v:IsA("ShirtGraphic") or v:IsA("BodyColors") or v:IsA("CharacterMesh") then
+			v:Destroy()
+		end
+	end
+	local head = char:FindFirstChild("Head")
+	if head then
+		local face = head:FindFirstChildOfClass("Decal")
+		if face then face:Destroy() end
+	end
+end
+local function cloneToInt(v)
+	local n = tonumber(v)
+	if not n then return nil end
+	return math.floor(n)
+end
+local function cloneSnapshotDescription(desc)
+	if not desc then return nil end
+	local out = {}
+	local intProps = {"Head", "Face", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg", "GraphicTShirt", "Shirt", "Pants"}
+	local stringProps = {"HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory", "ShouldersAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory"}
+	local numberProps = {"BodyTypeScale", "DepthScale", "HeadScale", "HeightScale", "ProportionScale", "WidthScale"}
+	for _, prop in ipairs(intProps) do
+		local v = cloneToInt(desc[prop]); if v and v > 0 then out[prop] = v end
+	end
+	for _, prop in ipairs(stringProps) do
+		local v = desc[prop]; if type(v) == "string" and v ~= "" then out[prop] = v end
+	end
+	for _, prop in ipairs(numberProps) do
+		local v = tonumber(desc[prop]); if v then out[prop] = v end
+	end
+	return out
+end
+local function cloneBuildDescriptionFromSnapshot(snapshot)
+	if type(snapshot) ~= "table" then return nil end
+	local desc = Instance.new("HumanoidDescription")
+	for prop, value in pairs(snapshot) do
+		pcall(function() desc[prop] = value end)
+	end
+	return desc
+end
+local function cloneSaveJson(userId, desc)
+	if type(makefolder) ~= "function" or type(writefile) ~= "function" then
+		Notify("Executor makefolder/writefile desteklemiyor")
+		return false
+	end
+	local data = {
+		userid = userId,
+		target_name = CloneState.TargetName,
+		timestamp_unix = os.time(),
+		description = cloneSnapshotDescription(desc),
+	}
+	pcall(function() makefolder("luex") end)
+	local ok, encoded = pcall(function() return HttpService:JSONEncode(data) end)
+	if not ok then Notify("Clone JSON encode hatası"); return false end
+	local okW = pcall(function() writefile(CLONE_JSON_PATH, encoded) end)
+	if okW then Notify("Avatar kaydedildi: " .. CLONE_JSON_PATH) end
+	return okW
+end
+local function cloneTryLoadFromJson()
+	if type(isfile) ~= "function" or type(readfile) ~= "function" then return nil, nil end
+	local okExists, exists = pcall(function() return isfile(CLONE_JSON_PATH) end)
+	if not okExists or not exists then return nil, nil end
+	local okRead, raw = pcall(function() return readfile(CLONE_JSON_PATH) end)
+	if not okRead or type(raw) ~= "string" or raw == "" then return nil, nil end
+	local okDec, data = pcall(function() return HttpService:JSONDecode(raw) end)
+	if not okDec or type(data) ~= "table" then return nil, nil end
+	local desc = cloneBuildDescriptionFromSnapshot(data.description)
+	if not desc then return nil, nil end
+	return desc, data
+end
+local function cloneForceWeld(accessory, char)
+	local handle = accessory:FindFirstChild("Handle")
+	if not handle then return end
+	handle.Anchored = false; handle.CanCollide = false; handle.Massless = true
+	for _, v in ipairs(handle:GetChildren()) do
+		if v:IsA("Weld") or v:IsA("WeldConstraint") then v:Destroy() end
+	end
+	local preferred = {
+		"HatAttachment", "HairAttachment", "FaceFrontAttachment", "FaceCenterAttachment",
+		"NeckAttachment", "BodyFrontAttachment", "BodyBackAttachment",
+		"LeftShoulderAttachment", "RightShoulderAttachment", "WaistFrontAttachment", "WaistBackAttachment",
+	}
+	local accAttachment
+	for _, name in ipairs(preferred) do
+		local at = handle:FindFirstChild(name)
+		if at and at:IsA("Attachment") then accAttachment = at; break end
+	end
+	if not accAttachment then accAttachment = handle:FindFirstChildWhichIsA("Attachment") end
+	if not accAttachment then return end
+	local charAttachment
+	for _, desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("Attachment") and desc.Name == accAttachment.Name then charAttachment = desc; break end
+	end
+	if not charAttachment then return end
+	local targetPart = charAttachment.Parent
+	if not targetPart or not targetPart:IsA("BasePart") then return end
+	local weld = Instance.new("Weld")
+	weld.Name = "AccessoryWeld_Fixed"
+	weld.Part0 = targetPart
+	weld.Part1 = handle
+	weld.C0 = charAttachment.CFrame
+	weld.C1 = accAttachment.CFrame
+	weld.Parent = handle
+end
+local function cloneEnsureOnlineData(forceRefresh)
+	if not forceRefresh and CloneState.CachedUserId and CloneState.CachedAppearance then return true end
+	local uid = cloneGetUserId(CloneState.TargetName)
+	if not uid then Notify("Kullanıcı bulunamadı: " .. CloneState.TargetName); return false end
+	local app = cloneGetAppearance(uid)
+	if not app then Notify("Appearance alınamadı: " .. CloneState.TargetName); return false end
+	CloneState.CachedUserId = uid
+	CloneState.CachedAppearance = app
+	CloneState.CachedDescription = cloneGetDescription(uid)
+	if CloneState.SaveJson and CloneState.CachedDescription then
+		cloneSaveJson(uid, CloneState.CachedDescription)
+	end
+	return true
+end
+local function cloneApplyFromOnline(char, humanoid, forceRefresh)
+	if humanoid.RigType ~= Enum.HumanoidRigType.R6 then
+		Notify("Avatar kopyalama R6 karakter gerektirir!")
+		return false
+	end
+	if not cloneEnsureOnlineData(forceRefresh) then return false end
+	cloneClearLook(char)
+	for _, v in ipairs(CloneState.CachedAppearance:GetChildren()) do
+		if v:IsA("Shirt") or v:IsA("Pants") or v:IsA("ShirtGraphic") or v:IsA("BodyColors") or v:IsA("CharacterMesh") or v.Name == "Animate" then
+			v:Clone().Parent = char
+		end
+	end
+	local h1 = CloneState.CachedAppearance:FindFirstChild("Head")
+	local h2 = char:FindFirstChild("Head")
+	if h1 and h2 then
+		local face = h1:FindFirstChildOfClass("Decal")
+		if face then face:Clone().Parent = h2 end
+	end
+	for _, v in ipairs(CloneState.CachedAppearance:GetChildren()) do
+		if v:IsA("Accessory") then
+			local acc = v:Clone()
+			acc.Parent = char
+			local h = acc:FindFirstChild("Handle")
+			if h then h.Anchored = false; h.CanCollide = false; h.Massless = true end
+			task.wait()
+			if not acc:FindFirstChildWhichIsA("Weld", true) and not acc:FindFirstChildWhichIsA("WeldConstraint", true) then
+				cloneForceWeld(acc, char)
+			end
+		end
+	end
+	Notify("Avatar kopyalandı (R6): " .. CloneState.TargetName)
+	return true
+end
+local function cloneApplyFromJson(char, humanoid)
+	if humanoid.RigType ~= Enum.HumanoidRigType.R6 then
+		Notify("Avatar JSON yükleme R6 gerektirir!")
+		return false
+	end
+	local jsonDesc, data = cloneTryLoadFromJson()
+	if not jsonDesc then
+		Notify("Geçerli clone.json bulunamadı")
+		return false
+	end
+	cloneClearLook(char)
+	local okApply = pcall(function() humanoid:ApplyDescriptionReset(jsonDesc) end)
+	if not okApply then pcall(function() humanoid:ApplyDescription(jsonDesc) end) end
+	Notify("JSON avatar yüklendi: " .. ((data and data.target_name) or "unknown"))
+	return true
+end
+local function applyCloneToCharacter(char, forceRefresh)
+	local humanoid = char:WaitForChild("Humanoid", 5)
+	if not humanoid then return end
+	char:WaitForChild("Head", 5)
+	task.wait(0.2)
+	if CloneState.LoadFromJson and cloneApplyFromJson(char, humanoid) then return end
+	cloneApplyFromOnline(char, humanoid, forceRefresh)
+end
+
+CreateInfoLabel(CloneTab, "R6 Avatar Kopyalama + Aksesuar Weld Fix + JSON (luex/clone.json)", 28)
+local CloneNameBox = Instance.new("TextBox"); CloneNameBox.Parent = CloneTab; CloneNameBox.Size = UDim2.new(1, 0, 0, 28); CloneNameBox.BackgroundTransparency = 0.15; CloneNameBox.BorderSizePixel = 0
+CloneNameBox.PlaceholderText = "Hedef Roblox kullanıcı adı..."; CloneNameBox.Text = CloneState.TargetName; CloneNameBox.TextColor3 = Theme.Text; CloneNameBox.PlaceholderColor3 = Theme.Muted; CloneNameBox.Font = Enum.Font.Gotham; CloneNameBox.TextSize = 11; CloneNameBox.ClearTextOnFocus = false; CloneNameBox.ZIndex = 26
+AddCorner(CloneNameBox, 7); table.insert(ThemedHeaders, CloneNameBox)
+
+CreateButton(CloneTab, "Seçili Oyuncunun Adını Al", function()
+	if SelectedTarget then
+		CloneNameBox.Text = SelectedTarget.Name
+		CloneState.TargetName = SelectedTarget.Name
+		Notify("Avatar hedefi: " .. SelectedTarget.Name)
+	else
+		Notify("Önce 'Oyuncu Seç' sekmesinden oyuncu seç!")
+	end
+end)
+CreateButton(CloneTab, "Avatarı Kopyala (R6)", function()
+	local name = string.gsub(CloneNameBox.Text, "^%s*(.-)%s*$", "%1")
+	if name == "" then Notify("Kullanıcı adı gir!"); return end
+	CloneState.TargetName = name
+	CloneState.LoadFromJson = false
+	if LocalPlayer.Character then task.spawn(applyCloneToCharacter, LocalPlayer.Character, true) end
+end)
+CreateButton(CloneTab, "Avatarı JSON'a Kaydet (luex/clone.json)", function()
+	local name = string.gsub(CloneNameBox.Text, "^%s*(.-)%s*$", "%1")
+	if name == "" then Notify("Kullanıcı adı gir!"); return end
+	CloneState.TargetName = name
+	local uid = cloneGetUserId(name)
+	if not uid then Notify("Kullanıcı bulunamadı"); return end
+	local desc = cloneGetDescription(uid)
+	if not desc then Notify("Description alınamadı"); return end
+	cloneSaveJson(uid, desc)
+end)
+CreateButton(CloneTab, "JSON'dan Avatar Yükle", function()
+	if LocalPlayer.Character then
+		local hum = GetHumanoid(LocalPlayer)
+		if hum then cloneApplyFromJson(LocalPlayer.Character, hum) end
+	end
+end)
+
+local AutoCloneBtn
+AutoCloneBtn = CreateButton(CloneTab, "Doğunca Otomatik Uygula: KAPALI", function()
+	CloneState.AutoReload = not CloneState.AutoReload
+	AutoCloneBtn.Text = "Doğunca Otomatik Uygula: " .. (CloneState.AutoReload and "AÇIK" or "KAPALI")
+	if env._cloneAutoReloadConn then
+		env._cloneAutoReloadConn:Disconnect()
+		env._cloneAutoReloadConn = nil
+	end
+	if CloneState.AutoReload then
+		env._cloneAutoReloadConn = LocalPlayer.CharacterAdded:Connect(function(newChar)
+			task.spawn(applyCloneToCharacter, newChar, false)
+		end)
+		Notify("Otomatik avatar yenileme açıldı")
+	else
+		Notify("Otomatik avatar yenileme kapandı")
+	end
+end)
 
 -- ==================== 1. İŞLEMLER ====================
 local Viewing, AimLockEnabled, NoclipEnabled, FlyEnabled = false, false, false, false
@@ -683,4 +949,4 @@ pcall(function()
 end)
 SigBox.Text = Config.SignatureAsset; FileBox.Text = Config.LocalFileName; workspace.CurrentCamera.FieldOfView = Config.FOV
 MainFrame.Visible = true
-Notify("Utku Mega Hub v6.2 hazır!")
+Notify("Utku Mega Hub v6.3 hazır!")
