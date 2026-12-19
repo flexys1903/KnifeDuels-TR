@@ -343,7 +343,7 @@ CreateButton(TargetTab, "Listeyi Manuel Yenile", RefreshPlayerList); RefreshPlay
 Players.PlayerAdded:Connect(RefreshPlayerList)
 Players.PlayerRemoving:Connect(function(plr) if SelectedTarget == plr then SelectedTarget = nil; SelectedLabel.Text = "  Seçilen Oyuncu: Yok" end; RefreshPlayerList() end)
 
--- ==================== 0.5 AVATAR KOPYALA (R6 & R15 + WELD FIX + JSON) ====================
+-- ==================== 0.5 AVATAR KOPYALA (V9 REMOTE CLONER + R6/R15 JSON) ====================
 local CLONE_JSON_PATH = "luex/clone.json"
 local CloneState = {
 	TargetName = tostring(env.targetName or "tranmyAAmac"),
@@ -354,6 +354,308 @@ local CloneState = {
 	CachedAppearance = nil,
 	CachedDescription = nil,
 }
+
+-- V9 RemoteCache & Doğrulamalı Kopyalama Motoru (Bozulmadan Entegre)
+local V9_isCopying = false
+local V9_lockedTarget = nil
+local V9_RemoteCache = {}
+local V9_StatusLabel
+
+local function V9_SetStatus(msg)
+	if V9_StatusLabel and V9_StatusLabel.Parent then
+		V9_StatusLabel.Text = tostring(msg)
+	end
+end
+
+local function V9_BuildRemoteCache()
+	V9_RemoteCache = {}
+	for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
+		if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+			V9_RemoteCache[obj.Name] = obj
+		end
+	end
+end
+V9_BuildRemoteCache()
+
+local function V9_FireAny(name, ...)
+	local r = V9_RemoteCache[name]
+	if not r then
+		V9_BuildRemoteCache()
+		r = V9_RemoteCache[name]
+	end
+	if r then
+		if r:IsA("RemoteEvent") then
+			r:FireServer(...)
+			return true
+		elseif r:IsA("RemoteFunction") then
+			return r:InvokeServer(...)
+		end
+	end
+	return false
+end
+
+local function V9_ExtractId(val)
+	if type(val) == "number" then
+		return (val > 0 and math.floor(val) == val) and val or nil
+	elseif type(val) == "string" then
+		local num = string.match(val, "id=(%d+)") or string.match(val, "://(%d+)") or string.match(val, "(%d+)")
+		if num and tonumber(num) and tonumber(num) > 1000 then
+			return tonumber(num)
+		end
+	end
+	return nil
+end
+
+local function V9_EquipUniversal(id, category)
+	id = V9_ExtractId(id)
+	if not id then return end
+
+	if category == "Body" then
+		pcall(function() V9_FireAny("WearBundle", id) end)
+		task.wait(0.08)
+		pcall(function() V9_FireAny("Wear", id) end)
+		task.wait(0.14)
+	elseif category == "Face" then
+		pcall(function() V9_FireAny("WearFace", id) end)
+		task.wait(0.08)
+		pcall(function() V9_FireAny("Wear", id) end)
+		task.wait(0.08)
+		pcall(function() V9_FireAny("ChangeFace", id) end)
+		task.wait(0.14)
+	elseif category == "Shirt" then
+		pcall(function() V9_FireAny("WearShirt", id) end)
+		task.wait(0.08)
+		pcall(function() V9_FireAny("Wear", id) end)
+		task.wait(0.14)
+	elseif category == "Pants" then
+		pcall(function() V9_FireAny("WearPants", id) end)
+		task.wait(0.08)
+		pcall(function() V9_FireAny("Wear", id) end)
+		task.wait(0.14)
+	else
+		pcall(function() V9_FireAny("Wear", id) end)
+		task.wait(0.08)
+		pcall(function() V9_FireAny("WearAccessory", id) end)
+		task.wait(0.14)
+	end
+end
+
+local function V9_GetMyEquippedSet()
+	local set = {}
+	local myChar = LocalPlayer.Character
+	local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+	if not myHum then return set end
+	local myDesc = myHum:GetAppliedDescription()
+
+	for _, prop in ipairs({"Head", "Torso", "RightArm", "LeftArm", "RightLeg", "LeftLeg", "Shirt", "Pants", "Face", "GraphicTShirt"}) do
+		local v = V9_ExtractId(myDesc[prop])
+		if v then set[v] = true end
+	end
+	for _, prop in ipairs({"HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory", "ShouldersAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory"}) do
+		local s = myDesc[prop]
+		if s and s ~= "" then
+			for x in string.gmatch(s, "([^,]+)") do
+				local v = V9_ExtractId(x)
+				if v then set[v] = true end
+			end
+		end
+	end
+	pcall(function()
+		for _, item in ipairs(myDesc:GetAccessories(true)) do
+			local v = V9_ExtractId(item.AssetId)
+			if v then set[v] = true end
+		end
+	end)
+	return set
+end
+
+local function V9_CopyAvatar(target)
+	if V9_isCopying then return end
+	local char = target and target.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		V9_SetStatus("V9 Hata: Karakter yüklenmemiş!")
+		Notify("Hedef karakter yüklenmemiş!")
+		return
+	end
+
+	V9_isCopying = true
+	V9_SetStatus("V9 1/7 Eski eşyalar temizleniyor...")
+
+	local desc = hum:GetAppliedDescription()
+
+	-- 1. Temizlik
+	pcall(function() V9_FireAny("RemoveAllAssets") end)
+	task.wait(0.65)
+
+	-- 2. Vücut Parçaları
+	V9_SetStatus("V9 2/7 Sağ/Sol kol ve vücut...")
+	local hId = desc.Head or 0
+	local tId = desc.Torso or 0
+	local raId = desc.RightArm or 0
+	local laId = desc.LeftArm or 0
+	local rlId = desc.RightLeg or 0
+	local llId = desc.LeftLeg or 0
+
+	pcall(function() V9_FireAny("ChangeCharacterBody", {hId, tId, raId, laId, rlId, llId}) end)
+	task.wait(0.18)
+	pcall(function() V9_FireAny("ChangeCharacterBody", hId, tId, raId, laId, rlId, llId) end)
+	task.wait(0.22)
+
+	local bodyPartsList = {hId, tId, raId, laId, rlId, llId}
+	for _, pid in ipairs(bodyPartsList) do
+		if pid and pid > 0 then
+			V9_EquipUniversal(pid, "Body")
+		end
+	end
+
+	for _, partName in ipairs({"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "RightUpperLeg", "UpperTorso"}) do
+		local mp = char:FindFirstChild(partName)
+		if mp and mp:IsA("MeshPart") then
+			local mId = V9_ExtractId(mp.MeshId)
+			if mId then
+				pcall(function() V9_FireAny("Wear", mId) end)
+				task.wait(0.1)
+			end
+		end
+	end
+
+	-- 3. Ten Rengi ve Vücut Oranları
+	V9_SetStatus("V9 3/7 Ten rengi ve oranlar...")
+	pcall(function()
+		local c = desc.HeadColor
+		V9_FireAny("ChangeBodyColor", BrickColor.new(c).Name)
+		task.wait(0.12)
+		V9_FireAny("ChangeBodyColor", c)
+	end)
+	task.wait(0.15)
+
+	pcall(function()
+		V9_FireAny("UpdateCharacterAppearance", {
+			HeightScale = desc.HeightScale,
+			WidthScale = desc.WidthScale,
+			DepthScale = desc.DepthScale,
+			HeadScale = desc.HeadScale,
+			BodyTypeScale = desc.BodyTypeScale,
+			ProportionScale = desc.ProportionScale
+		})
+	end)
+	task.wait(0.22)
+
+	-- 4. Kıyafetler
+	V9_SetStatus("V9 4/7 Kıyafetler...")
+	if desc.Shirt and desc.Shirt > 0 then V9_EquipUniversal(desc.Shirt, "Shirt") end
+	if desc.Pants and desc.Pants > 0 then V9_EquipUniversal(desc.Pants, "Pants") end
+	if desc.GraphicTShirt and desc.GraphicTShirt > 0 then V9_EquipUniversal(desc.GraphicTShirt, "Accessory") end
+
+	-- 5. Yüz ve Yüz Aksesuarları
+	V9_SetStatus("V9 5/7 Yüz ve yüz aksesuarları...")
+	if desc.Face and desc.Face > 0 then
+		V9_EquipUniversal(desc.Face, "Face")
+	end
+
+	if desc.FaceAccessory and desc.FaceAccessory ~= "" then
+		for idStr in string.gmatch(desc.FaceAccessory, "([^,]+)") do
+			V9_EquipUniversal(idStr, "Accessory")
+		end
+	end
+
+	local head = char:FindFirstChild("Head")
+	if head then
+		if head:IsA("MeshPart") then
+			local headMeshId = V9_ExtractId(head.MeshId)
+			if headMeshId then V9_EquipUniversal(headMeshId, "Face") end
+		end
+		for _, child in ipairs(head:GetDescendants()) do
+			if child:IsA("Decal") or child:IsA("Texture") then
+				local texId = V9_ExtractId(child.Texture)
+				if texId then V9_EquipUniversal(texId, "Face") end
+			elseif child:IsA("SpecialMesh") then
+				local smId = V9_ExtractId(child.MeshId)
+				if smId then V9_EquipUniversal(smId, "Face") end
+			end
+		end
+	end
+
+	-- 6. Animasyonlar
+	V9_SetStatus("V9 6/7 Animasyonlar...")
+	local animFields = {"WalkAnimation", "RunAnimation", "IdleAnimation", "JumpAnimation", "FallAnimation", "ClimbAnimation", "SwimAnimation"}
+	for _, field in ipairs(animFields) do
+		local aId = V9_ExtractId(desc[field])
+		if aId then
+			pcall(function() V9_FireAny("Wear", aId) end)
+			task.wait(0.14)
+		end
+	end
+
+	-- 7. Aksesuarlar ve Doğrulama Döngüsü
+	V9_SetStatus("V9 7/7 Aksesuarlar & Doğrulama...")
+	local targetItems = {}
+
+	local accFields = {"HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory", "ShouldersAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory"}
+	for _, field in ipairs(accFields) do
+		local str = desc[field]
+		if str and str ~= "" then
+			for idStr in string.gmatch(str, "([^,]+)") do
+				local id = V9_ExtractId(idStr)
+				if id then targetItems[id] = "Accessory" end
+			end
+		end
+	end
+
+	pcall(function()
+		for _, item in ipairs(desc:GetAccessories(true)) do
+			local id = V9_ExtractId(item.AssetId)
+			if id then targetItems[id] = "Accessory" end
+		end
+	end)
+
+	for _, obj in ipairs(char:GetChildren()) do
+		if obj:IsA("Accessory") then
+			local nId = V9_ExtractId(obj.Name)
+			if nId then targetItems[nId] = "Accessory" end
+			for _, attrVal in pairs(obj:GetAttributes()) do
+				local aId = V9_ExtractId(attrVal)
+				if aId then targetItems[aId] = "Accessory" end
+			end
+			for _, sub in ipairs(obj:GetDescendants()) do
+				if sub:IsA("NumberValue") or sub:IsA("IntValue") or sub:IsA("StringValue") then
+					local vId = V9_ExtractId(sub.Value)
+					if vId then targetItems[vId] = "Accessory" end
+				end
+			end
+		end
+	end
+
+	for id, cat in pairs(targetItems) do
+		V9_EquipUniversal(id, cat)
+	end
+
+	task.wait(0.35)
+	local myNow = V9_GetMyEquippedSet()
+
+	if laId and laId > 0 and not myNow[laId] then
+		pcall(function() V9_FireAny("ChangeCharacterBody", {hId, tId, raId, laId, rlId, llId}) end)
+		task.wait(0.15)
+		V9_EquipUniversal(laId, "Body")
+	end
+	if raId and raId > 0 and not myNow[raId] then
+		V9_EquipUniversal(raId, "Body")
+	end
+	if desc.Face and desc.Face > 0 and not myNow[desc.Face] then
+		V9_EquipUniversal(desc.Face, "Face")
+	end
+
+	for id, cat in pairs(targetItems) do
+		if not myNow[id] then
+			V9_EquipUniversal(id, cat)
+		end
+	end
+
+	V9_SetStatus("V9 Tamamlandı: " .. target.DisplayName)
+	Notify("V9 Avatar kopyalandı: " .. target.DisplayName)
+	V9_isCopying = false
+end
 
 local function cloneGetUserId(name)
 	local id
@@ -551,7 +853,8 @@ local function applyCloneToCharacter(char, forceRefresh)
 	cloneApplyFromOnline(char, humanoid, forceRefresh)
 end
 
-CreateInfoLabel(CloneTab, "R6 & R15 Avatar Kopyalama + Weld Fix + JSON (luex/clone.json)", 28)
+CreateInfoLabel(CloneTab, "V9 Remote Cloner + R6/R15 Weld Fix + JSON (luex/clone.json)", 28)
+V9_StatusLabel = CreateInfoLabel(CloneTab, "V9 Durum: Hedef seç veya kopyala", 20)
 local CloneNameBox = Instance.new("TextBox"); CloneNameBox.Parent = CloneTab; CloneNameBox.Size = UDim2.new(1, 0, 0, 28); CloneNameBox.BackgroundTransparency = 0.15; CloneNameBox.BorderSizePixel = 0
 CloneNameBox.PlaceholderText = "Hedef Roblox kullanıcı adı..."; CloneNameBox.Text = CloneState.TargetName; CloneNameBox.TextColor3 = Theme.Text; CloneNameBox.PlaceholderColor3 = Theme.Muted; CloneNameBox.Font = Enum.Font.Gotham; CloneNameBox.TextSize = 11; CloneNameBox.ClearTextOnFocus = false; CloneNameBox.ZIndex = 26
 AddCorner(CloneNameBox, 7); table.insert(ThemedHeaders, CloneNameBox)
@@ -565,7 +868,47 @@ CreateButton(CloneTab, "Seçili Oyuncunun Adını Al", function()
 		Notify("Önce 'Oyuncu Seç' sekmesinden oyuncu seç!")
 	end
 end)
-CreateButton(CloneTab, "Avatarı Kopyala (R6 / R15)", function()
+CreateButton(CloneTab, "V9 ile Kopyala (Seçili Oyuncu / Doğrulamalı)", function()
+	local target = SelectedTarget
+	if not target then
+		local q = string.gsub(CloneNameBox.Text, "^%s*(.-)%s*$", "%1")
+		if q ~= "" then target = Players:FindFirstChild(q) end
+	end
+	if not target then
+		Notify("Sunucuda hedef oyuncu bulunamadı!")
+		return
+	end
+	task.spawn(V9_CopyAvatar, target)
+end)
+
+local V9LockBtn
+V9LockBtn = CreateButton(CloneTab, "V9 Kilit (Doğunca Tekrarla): KAPALI", function()
+	if V9_lockedTarget then
+		V9_lockedTarget = nil
+		V9LockBtn.Text = "V9 Kilit (Doğunca Tekrarla): KAPALI"
+		Notify("V9 kilit kaldırıldı")
+	elseif SelectedTarget then
+		V9_lockedTarget = SelectedTarget
+		V9LockBtn.Text = "V9 Kilit (Doğunca Tekrarla): AÇIK (" .. SelectedTarget.Name .. ")"
+		Notify("V9 kilitlendi: " .. SelectedTarget.Name)
+	else
+		Notify("Önce 'Oyuncu Seç' sekmesinden oyuncu seç!")
+	end
+end)
+
+CreateButton(CloneTab, "V9 Remote Önbelleğini Yenile", function()
+	V9_BuildRemoteCache()
+	V9_SetStatus("V9 RemoteCache yenilendi")
+	Notify("Remote önbelleği yenilendi")
+end)
+CreateButton(CloneTab, "V9 Orijinal Avatara Dön (Reset)", function()
+	V9_lockedTarget = nil
+	if V9LockBtn then V9LockBtn.Text = "V9 Kilit (Doğunca Tekrarla): KAPALI" end
+	pcall(function() V9_FireAny("ResetCharacterAppearance") end)
+	V9_SetStatus("V9 Reset gönderildi")
+	Notify("Orijinal avatara dönüş isteği gönderildi")
+end)
+CreateButton(CloneTab, "Avatarı Kopyala (R6 / R15 Yerel)", function()
 	local name = string.gsub(CloneNameBox.Text, "^%s*(.-)%s*$", "%1")
 	if name == "" then Notify("Kullanıcı adı gir!"); return end
 	CloneState.TargetName = name
@@ -782,6 +1125,10 @@ end)
 LocalPlayer.CharacterAdded:Connect(function()
 	task.wait(0.35); if Viewing or AimLockEnabled then ResetCamera() end; if NoclipEnabled then SetNoclip(false) end; if FlyEnabled then SetFly(false) end
 	FreezeEnabled = false; local hum = GetHumanoid(LocalPlayer); if hum then hum.WalkSpeed = Config.WalkSpeed; hum.UseJumpPower = true; hum.JumpPower = Config.JumpPower end
+	if V9_lockedTarget and V9_lockedTarget.Parent == Players then
+		task.wait(0.65)
+		task.spawn(V9_CopyAvatar, V9_lockedTarget)
+	end
 end)
 
 -- ==================== 2. IŞINLANMA ====================
@@ -951,4 +1298,4 @@ pcall(function()
 end)
 SigBox.Text = Config.SignatureAsset; FileBox.Text = Config.LocalFileName; workspace.CurrentCamera.FieldOfView = Config.FOV
 MainFrame.Visible = true
-Notify("Utku Mega Hub v6.4 hazır!")
+Notify("Utku Mega Hub v6.4 + V9 Cloner hazır!")
