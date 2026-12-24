@@ -243,21 +243,46 @@ end
 ToggleBtn.MouseButton1Click:Connect(toggleMenu)
 ToggleBtn.Activated:Connect(toggleMenu)
 
--- Mobil ateş butonu bulucu (Tool yoksa veya oyun UI butonu kullanıyorsa)
-local FIRE_KEYWORDS = { "fire", "shoot", "attack", "ates", "ateş", "trigger" }
-local function findMobileFireButton()
-	local pg = LocalPlayer:FindFirstChild("PlayerGui")
-	if not pg then return nil end
+-- Mobil ateş butonu bulucu
+local FIRE_KEYWORDS = { "fire", "shoot", "attack", "ates", "ateş", "trigger", "gun", "m1", "right" }
+local cachedFireBtn = nil
 
-	for _, gui in ipairs(pg:GetChildren()) do
-		if gui:IsA("ScreenGui") and gui.Enabled and gui ~= MenuGui then
-			for _, obj in ipairs(gui:GetDescendants()) do
-				if obj:IsA("GuiButton") and obj.Visible and obj.AbsoluteSize.X >= 36 and obj.AbsoluteSize.Y >= 36 then
-					local name = string.lower(obj.Name)
-					local text = obj:IsA("TextButton") and string.lower(obj.Text) or ""
-					for _, kw in ipairs(FIRE_KEYWORDS) do
-						if string.find(name, kw, 1, true) or string.find(text, kw, 1, true) then
-							return obj
+local function isLikelyFireButton(obj)
+	if not (obj:IsA("GuiButton") and obj.Visible) then return false end
+	if obj.AbsoluteSize.X < 32 or obj.AbsoluteSize.Y < 32 then return false end
+	local name = string.lower(obj.Name)
+	local text = obj:IsA("TextButton") and string.lower(obj.Text) or ""
+	for _, kw in ipairs(FIRE_KEYWORDS) do
+		if string.find(name, kw, 1, true) or string.find(text, kw, 1, true) then
+			return true
+		end
+	end
+	local cam = workspace.CurrentCamera
+	if cam and obj.AbsolutePosition.X > cam.ViewportSize.X * 0.55 and obj.AbsoluteSize.Y >= 50 then
+		return true
+	end
+	return false
+end
+
+local function findMobileFireButton()
+	if cachedFireBtn and cachedFireBtn.Parent and cachedFireBtn.Visible then
+		return cachedFireBtn
+	end
+
+	local roots = { LocalPlayer:FindFirstChild("PlayerGui") }
+	local okCore, coreGui = pcall(function() return game:GetService("CoreGui") end)
+	if okCore and coreGui then table.insert(roots, coreGui) end
+
+	for _, root in ipairs(roots) do
+		if root then
+			for _, gui in ipairs(root:GetChildren()) do
+				if (gui:IsA("ScreenGui") or gui:IsA("Folder")) and gui ~= MenuGui then
+					if not gui:IsA("ScreenGui") or gui.Enabled then
+						for _, obj in ipairs(gui:GetDescendants()) do
+							if isLikelyFireButton(obj) then
+								cachedFireBtn = obj
+								return obj
+							end
 						end
 					end
 				end
@@ -267,30 +292,43 @@ local function findMobileFireButton()
 	return nil
 end
 
+local function fireGuiButton(btn)
+	local fired = false
+	if typeof(firesignal) == "function" then
+		for _, sigName in ipairs({ "MouseButton1Down", "Activated", "MouseButton1Click", "MouseButton1Up" }) do
+			local sig = btn[sigName]
+			if sig and pcall(function() firesignal(sig) end) then
+				fired = true
+			end
+		end
+	end
+	if not fired and typeof(getconnections) == "function" then
+		for _, sigName in ipairs({ "MouseButton1Down", "Activated", "MouseButton1Click" }) do
+			local ok, conns = pcall(function() return getconnections(btn[sigName]) end)
+			if ok and type(conns) == "table" then
+				for _, c in ipairs(conns) do
+					if c.Function then pcall(c.Function) end
+				end
+			end
+		end
+	end
+end
+
 local lastFire = 0
 local function tryAutoFire()
 	if not State.AutoFire or not State.Aimbot then return end
-	if os.clock() - lastFire < 0.16 then return end
+	if os.clock() - lastFire < 0.18 then return end
 	lastFire = os.clock()
 
-	-- 1) Tool:Activate()
 	local char = LocalPlayer.Character
 	local tool = char and char:FindFirstChildOfClass("Tool")
 	if tool then
-		pcall(function()
-			tool:Activate()
-		end)
+		pcall(function() tool:Activate() end)
 	end
 
-	-- 2) Mobil ateş butonu
 	local fireBtn = findMobileFireButton()
 	if fireBtn then
-		pcall(function()
-			if typeof(firesignal) == "function" then
-				firesignal(fireBtn.Activated)
-				firesignal(fireBtn.MouseButton1Click)
-			end
-		end)
+		fireGuiButton(fireBtn)
 	end
 end
 
@@ -390,14 +428,20 @@ local function updateLoop()
 			return
 		end
 
-		local goal = CFrame.lookAt(cam.CFrame.Position, target.Position)
 		if State.Snap then
+			local root = myChar:FindFirstChild("HumanoidRootPart")
+			local head = myChar:FindFirstChild("Head")
+			local camPos = (head and (head.Position + Vector3.new(0, 0.35, 0)))
+				or (root and (root.Position + Vector3.new(0, 1.8, 0)))
+				or cam.CFrame.Position
+
 			if cam.CameraSubject ~= myHum then cam.CameraSubject = myHum end
 			cam.CameraType = Enum.CameraType.Scriptable
-			cam.CFrame = goal
+			cam.CFrame = CFrame.lookAt(camPos, target.Position)
 		else
 			resetCamera()
-			cam.CFrame = cam.CFrame:Lerp(goal, 0.25)
+			local goalSmooth = CFrame.lookAt(cam.CFrame.Position, target.Position)
+			cam.CFrame = cam.CFrame:Lerp(goalSmooth, 0.25)
 		end
 
 		tryAutoFire()
@@ -408,7 +452,6 @@ pcall(function()
 	RunService:UnbindFromRenderStep("DeltaAimbotLock")
 end)
 RunService:BindToRenderStep("DeltaAimbotLock", Enum.RenderPriority.Camera.Value + 200, updateLoop)
-RunService.Heartbeat:Connect(updateLoop)
 
 Players.PlayerRemoving:Connect(function(plr)
 	if highlights[plr] then
@@ -418,6 +461,7 @@ Players.PlayerRemoving:Connect(function(plr)
 end)
 
 LocalPlayer.CharacterAdded:Connect(function(char)
+	cachedFireBtn = nil
 	resetCamera()
 	local hum = char:WaitForChild("Humanoid", 5)
 	local cam = workspace.CurrentCamera
