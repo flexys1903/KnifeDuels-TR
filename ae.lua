@@ -243,25 +243,41 @@ end
 ToggleBtn.MouseButton1Click:Connect(toggleMenu)
 ToggleBtn.Activated:Connect(toggleMenu)
 
--- Mobil ateş butonu bulucu
-local FIRE_KEYWORDS = { "fire", "shoot", "attack", "ates", "ateş", "trigger", "gun", "m1", "right" }
-local cachedFireBtn = nil
+-- Mobil ateş butonu puanlayıcı (yanlış butona basmayı azaltır)
+local FIRE_KEYWORDS = {
+	fire = 10,
+	shoot = 10,
+	attack = 8,
+	ates = 10,
+	["ateş"] = 10,
+	trigger = 8,
+	gun = 6,
+	m1 = 7,
+}
 
-local function isLikelyFireButton(obj)
-	if not (obj:IsA("GuiButton") and obj.Visible) then return false end
-	if obj.AbsoluteSize.X < 32 or obj.AbsoluteSize.Y < 32 then return false end
+local cachedFireBtn = nil
+local lastScan = 0
+
+local function scoreFireButton(obj)
+	if not (obj:IsA("GuiButton") and obj.Visible) then return 0 end
+	if obj.AbsoluteSize.X < 34 or obj.AbsoluteSize.Y < 34 then return 0 end
+
+	local score = 0
 	local name = string.lower(obj.Name)
 	local text = obj:IsA("TextButton") and string.lower(obj.Text) or ""
-	for _, kw in ipairs(FIRE_KEYWORDS) do
+
+	for kw, weight in pairs(FIRE_KEYWORDS) do
 		if string.find(name, kw, 1, true) or string.find(text, kw, 1, true) then
-			return true
+			score += weight
 		end
 	end
+
 	local cam = workspace.CurrentCamera
-	if cam and obj.AbsolutePosition.X > cam.ViewportSize.X * 0.55 and obj.AbsoluteSize.Y >= 50 then
-		return true
+	if cam and obj.AbsolutePosition.X > cam.ViewportSize.X * 0.65 and obj.AbsolutePosition.Y > cam.ViewportSize.Y * 0.35 then
+		score += 2
 	end
-	return false
+
+	return score
 end
 
 local function findMobileFireButton()
@@ -269,6 +285,12 @@ local function findMobileFireButton()
 		return cachedFireBtn
 	end
 
+	if os.clock() - lastScan < 0.75 then
+		return nil
+	end
+	lastScan = os.clock()
+
+	local bestBtn, bestScore = nil, 5
 	local roots = { LocalPlayer:FindFirstChild("PlayerGui") }
 	local okCore, coreGui = pcall(function() return game:GetService("CoreGui") end)
 	if okCore and coreGui then table.insert(roots, coreGui) end
@@ -279,9 +301,10 @@ local function findMobileFireButton()
 				if (gui:IsA("ScreenGui") or gui:IsA("Folder")) and gui ~= MenuGui then
 					if not gui:IsA("ScreenGui") or gui.Enabled then
 						for _, obj in ipairs(gui:GetDescendants()) do
-							if isLikelyFireButton(obj) then
-								cachedFireBtn = obj
-								return obj
+							local s = scoreFireButton(obj)
+							if s > bestScore then
+								bestScore = s
+								bestBtn = obj
 							end
 						end
 					end
@@ -289,46 +312,57 @@ local function findMobileFireButton()
 			end
 		end
 	end
-	return nil
+
+	cachedFireBtn = bestBtn
+	return bestBtn
 end
 
+local isFiringBtn = false
 local function fireGuiButton(btn)
-	local fired = false
-	if typeof(firesignal) == "function" then
-		for _, sigName in ipairs({ "MouseButton1Down", "Activated", "MouseButton1Click", "MouseButton1Up" }) do
-			local sig = btn[sigName]
-			if sig and pcall(function() firesignal(sig) end) then
-				fired = true
-			end
-		end
-	end
-	if not fired and typeof(getconnections) == "function" then
-		for _, sigName in ipairs({ "MouseButton1Down", "Activated", "MouseButton1Click" }) do
-			local ok, conns = pcall(function() return getconnections(btn[sigName]) end)
-			if ok and type(conns) == "table" then
-				for _, c in ipairs(conns) do
-					if c.Function then pcall(c.Function) end
+	if isFiringBtn then return end
+	isFiringBtn = true
+
+	task.spawn(function()
+		pcall(function()
+			if typeof(firesignal) == "function" then
+				if btn.MouseButton1Down then firesignal(btn.MouseButton1Down) end
+				if btn.InputBegan then firesignal(btn.InputBegan, Enum.UserInputType.Touch) end
+				if btn.Activated then firesignal(btn.Activated) end
+				if btn.MouseButton1Click then firesignal(btn.MouseButton1Click) end
+				task.wait(0.05)
+				if btn.MouseButton1Up then firesignal(btn.MouseButton1Up) end
+				if btn.InputEnded then firesignal(btn.InputEnded, Enum.UserInputType.Touch) end
+			elseif typeof(getconnections) == "function" then
+				for _, sigName in ipairs({ "MouseButton1Down", "Activated", "MouseButton1Click" }) do
+					local ok, conns = pcall(function() return getconnections(btn[sigName]) end)
+					if ok and type(conns) == "table" then
+						for _, c in ipairs(conns) do
+							if c.Function then pcall(c.Function) end
+						end
+					end
 				end
 			end
-		end
-	end
+		end)
+		isFiringBtn = false
+	end)
 end
 
 local lastFire = 0
 local function tryAutoFire()
 	if not State.AutoFire or not State.Aimbot then return end
-	if os.clock() - lastFire < 0.18 then return end
+	if os.clock() - lastFire < 0.16 then return end
 	lastFire = os.clock()
+
+	local fireBtn = findMobileFireButton()
+	if fireBtn then
+		fireGuiButton(fireBtn)
+		return
+	end
 
 	local char = LocalPlayer.Character
 	local tool = char and char:FindFirstChildOfClass("Tool")
 	if tool then
 		pcall(function() tool:Activate() end)
-	end
-
-	local fireBtn = findMobileFireButton()
-	if fireBtn then
-		fireGuiButton(fireBtn)
 	end
 end
 
