@@ -4,31 +4,36 @@ local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 
 local function getGuiParent()
+	local pg = LocalPlayer:FindFirstChildWhichIsA("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 5)
+	if pg then
+		return pg
+	end
 	local ok, gui = pcall(function()
 		if typeof(gethui) == "function" then
 			return gethui()
 		end
 		return game:GetService("CoreGui")
 	end)
-	if ok and gui then
-		return gui
-	end
-	return LocalPlayer:WaitForChild("PlayerGui")
+	return (ok and gui) or nil
 end
 
 local parentGui = getGuiParent()
-
-for _, name in ipairs({ "GlassTribalMenu", "DeltaAimbotMenu", "DeltaAimbotBtn", "DeltaAimbotESP" }) do
-	local old = parentGui:FindFirstChild(name)
-	if old then pcall(function() old:Destroy() end) end
-	local pg = LocalPlayer:FindFirstChild("PlayerGui")
-	if pg then
-		local pgOld = pg:FindFirstChild(name)
-		if pgOld then pcall(function() pgOld:Destroy() end) end
-	end
-	local wsOld = workspace:FindFirstChild(name)
-	if wsOld then pcall(function() wsOld:Destroy() end) end
+if not parentGui then
+	warn("GUI parent bulunamadi")
+	return
 end
+
+for _, parent in ipairs({ parentGui, LocalPlayer:FindFirstChild("PlayerGui") }) do
+	if parent then
+		for _, name in ipairs({ "GlassTribalMenu", "DeltaAimbotMenu", "DeltaAimbotBtn", "DeltaAimbotESP" }) do
+			local old = parent:FindFirstChild(name)
+			if old then pcall(function() old:Destroy() end) end
+		end
+	end
+end
+
+local wsOld = workspace:FindFirstChild("DeltaAimbotESP")
+if wsOld then pcall(function() wsOld:Destroy() end) end
 
 local State = {
 	Aimbot = false,
@@ -41,27 +46,25 @@ local State = {
 	AutoFire = false,
 }
 
-local ESPFolder = workspace:FindFirstChild("DeltaAimbotESP")
-if not ESPFolder then
-	ESPFolder = Instance.new("Folder")
-	ESPFolder.Name = "DeltaAimbotESP"
-	ESPFolder.Parent = workspace
-end
+local ESPFolder = Instance.new("Folder")
+ESPFolder.Name = "DeltaAimbotESP"
+ESPFolder.Parent = workspace
 
 -- Ana ScreenGui
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "GlassTribalMenu"
 ScreenGui.ResetOnSpawn = false
-ScreenGui.IgnoreGuiInset = false
-ScreenGui.DisplayOrder = 120
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 500
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = parentGui
 
 -- Mobil Aç / Kapa Tuşu
 local ToggleBtn = Instance.new("TextButton")
-ToggleBtn.Size = UDim2.new(0, 96, 0, 38)
-ToggleBtn.Position = UDim2.new(0, 14, 0, 86)
+ToggleBtn.Size = UDim2.new(0, 104, 0, 40)
+ToggleBtn.Position = UDim2.new(0, 12, 0.2, 0)
 ToggleBtn.BackgroundColor3 = Color3.fromRGB(15, 22, 34)
-ToggleBtn.BackgroundTransparency = 0.25
+ToggleBtn.BackgroundTransparency = 0.1
 ToggleBtn.BorderSizePixel = 0
 ToggleBtn.Text = "KAPAT"
 ToggleBtn.TextColor3 = Color3.fromRGB(240, 248, 255)
@@ -69,28 +72,28 @@ ToggleBtn.TextSize = 12
 ToggleBtn.Font = Enum.Font.GothamBlack
 ToggleBtn.Active = true
 ToggleBtn.Draggable = true
-ToggleBtn.ZIndex = 20
+ToggleBtn.ZIndex = 50
 ToggleBtn.Parent = ScreenGui
-Instance.new("UICorner", ToggleBtn).CornerRadius = UDim2.new(0, 10)
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 10)
 
 local toggleStroke = Instance.new("UIStroke")
 toggleStroke.Color = Color3.fromRGB(140, 210, 255)
-toggleStroke.Transparency = 0.35
+toggleStroke.Transparency = 0.3
 toggleStroke.Thickness = 1.4
 toggleStroke.Parent = ToggleBtn
 
 -- Cam Efektli Ana Çerçeve
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 270, 0, 416)
-MainFrame.Position = UDim2.new(0.5, -135, 0.5, -208)
+MainFrame.Size = UDim2.new(0, 268, 0, 416)
+MainFrame.Position = UDim2.new(0.5, -134, 0.5, -208)
 MainFrame.BackgroundColor3 = Color3.fromRGB(15, 22, 34)
-MainFrame.BackgroundTransparency = 0.32
+MainFrame.BackgroundTransparency = 0.22
 MainFrame.BorderSizePixel = 0
 MainFrame.ClipsDescendants = true
 MainFrame.Active = true
 MainFrame.Draggable = true
 MainFrame.Visible = true
-MainFrame.ZIndex = 5
+MainFrame.ZIndex = 10
 MainFrame.Parent = ScreenGui
 
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 16)
@@ -100,22 +103,6 @@ OuterStroke.Color = Color3.fromRGB(140, 210, 255)
 OuterStroke.Transparency = 0.35
 OuterStroke.Thickness = 1.6
 OuterStroke.Parent = MainFrame
-
-local GlassGrad = Instance.new("UIGradient")
-GlassGrad.Rotation = 125
-GlassGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(110, 175, 235)),
-	ColorSequenceKeypoint.new(0.7, Color3.fromRGB(25, 35, 55)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 220, 255)),
-})
-GlassGrad.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.65),
-	NumberSequenceKeypoint.new(0.4, 0.88),
-	NumberSequenceKeypoint.new(0.8, 0.82),
-	NumberSequenceKeypoint.new(1, 0.60),
-})
-GlassGrad.Parent = MainFrame
 
 -- Tribal Desen Katmanı
 local TribalFolder = Instance.new("Folder")
@@ -130,7 +117,7 @@ local function addTribalShard(size, pos, rot, trans, color)
 	shard.BackgroundColor3 = color or Color3.fromRGB(170, 225, 255)
 	shard.BackgroundTransparency = trans or 0.84
 	shard.BorderSizePixel = 0
-	shard.ZIndex = 1
+	shard.ZIndex = 11
 	shard.Parent = TribalFolder
 
 	Instance.new("UICorner", shard).CornerRadius = UDim.new(1, 0)
@@ -160,7 +147,7 @@ local Header = Instance.new("Frame")
 Header.Size = UDim2.new(1, -24, 0, 38)
 Header.Position = UDim2.new(0, 12, 0, 8)
 Header.BackgroundTransparency = 1
-Header.ZIndex = 4
+Header.ZIndex = 20
 Header.Parent = MainFrame
 
 local Title = Instance.new("TextLabel")
@@ -171,7 +158,7 @@ Title.TextColor3 = Color3.fromRGB(240, 248, 255)
 Title.TextSize = 15
 Title.Font = Enum.Font.GothamBlack
 Title.TextXAlignment = Enum.TextXAlignment.Left
-Title.ZIndex = 4
+Title.ZIndex = 20
 Title.Parent = Header
 
 local Divider = Instance.new("Frame")
@@ -180,7 +167,7 @@ Divider.Position = UDim2.new(0, 12, 0, 46)
 Divider.BackgroundColor3 = Color3.fromRGB(180, 225, 255)
 Divider.BackgroundTransparency = 0.65
 Divider.BorderSizePixel = 0
-Divider.ZIndex = 4
+Divider.ZIndex = 20
 Divider.Parent = MainFrame
 
 local function createGlassButton(index, text, callback)
@@ -188,32 +175,32 @@ local function createGlassButton(index, text, callback)
 	btn.Size = UDim2.new(1, -24, 0, 35)
 	btn.Position = UDim2.new(0, 12, 0, 56 + (index - 1) * 42)
 	btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	btn.BackgroundTransparency = 0.86
+	btn.BackgroundTransparency = 0.82
 	btn.BorderSizePixel = 0
 	btn.AutoButtonColor = false
 	btn.Text = text
 	btn.TextColor3 = Color3.fromRGB(245, 250, 255)
 	btn.TextSize = 13
 	btn.Font = Enum.Font.GothamBold
-	btn.ZIndex = 4
+	btn.ZIndex = 25
 	btn.Parent = MainFrame
 
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 9)
 
 	local btnStroke = Instance.new("UIStroke")
 	btnStroke.Color = Color3.fromRGB(190, 230, 255)
-	btnStroke.Transparency = 0.65
+	btnStroke.Transparency = 0.6
 	btnStroke.Thickness = 1
 	btnStroke.Parent = btn
 
 	btn.MouseEnter:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.15), { BackgroundTransparency = 0.76 }):Play()
-		TweenService:Create(btnStroke, TweenInfo.new(0.15), { Transparency = 0.3 }):Play()
+		TweenService:Create(btn, TweenInfo.new(0.15), { BackgroundTransparency = 0.72 }):Play()
+		TweenService:Create(btnStroke, TweenInfo.new(0.15), { Transparency = 0.25 }):Play()
 	end)
 
 	btn.MouseLeave:Connect(function()
-		TweenService:Create(btn, TweenInfo.new(0.15), { BackgroundTransparency = 0.86 }):Play()
-		TweenService:Create(btnStroke, TweenInfo.new(0.15), { Transparency = 0.65 }):Play()
+		TweenService:Create(btn, TweenInfo.new(0.15), { BackgroundTransparency = 0.82 }):Play()
+		TweenService:Create(btnStroke, TweenInfo.new(0.15), { Transparency = 0.6 }):Play()
 	end)
 
 	local busy = false
